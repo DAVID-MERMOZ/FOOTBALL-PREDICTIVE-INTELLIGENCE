@@ -19,7 +19,10 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 4. Ne jamais mettre la clé `service_role` dans Streamlit, dans le navigateur, dans GitHub ou dans un fichier commité.
 
 ## Étape B — appliquer les migrations dans l'ordre
-Dans le SQL Editor du nouveau projet FPI, exécuter séparément et dans cet ordre :
+
+**Méthode simplifiée pour une base FPI toute neuve :** ouvrir le fichier `supabase/FPI_SETUP_ALL.sql` dans GitHub, copier son contenu complet, le coller dans le SQL Editor du projet Supabase FPI, puis exécuter une seule fois. Ce fichier regroupe les huit migrations ci-dessous dans leur ordre exact. Il est réservé à une base neuve : ne pas le relancer si une migration a déjà été appliquée.
+
+**Méthode manuelle :** dans le SQL Editor du nouveau projet FPI, exécuter séparément et dans cet ordre :
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/20261130103000_secure_tables_and_learning_gate.sql`
 3. `supabase/migrations/20261130104500_validate_match_team_links_and_results.sql`
