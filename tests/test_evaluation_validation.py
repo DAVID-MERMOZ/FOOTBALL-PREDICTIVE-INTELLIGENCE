@@ -40,6 +40,6 @@ def test_metrics_are_calculated_on_archived_outcomes():
 
 
 def test_activation_requires_data_holdout_and_explicit_approval():
-    assert model_activation_gate(verified_history_count=120, evaluation={"sample_size": 20}, approved=True)["enabled"]
+    assert model_activation_gate(verified_history_count=120, evaluation={"sample_size": 20}, approved=True, independent_holdout_passed=True)["enabled"]
     assert not model_activation_gate(verified_history_count=99, evaluation={"sample_size": 20}, approved=True)["enabled"]
-    assert not model_activation_gate(verified_history_count=120, evaluation={"sample_size": 20}, approved=False)["enabled"]
+    assert not model_activation_gate(verified_history_count=120, evaluation={"sample_size": 20}, approved=False, independent_holdout_passed=True)["enabled"]
