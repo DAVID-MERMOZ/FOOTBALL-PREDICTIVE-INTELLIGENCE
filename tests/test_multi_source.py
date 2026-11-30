@@ -3,8 +3,8 @@ from fpi.ingestion.multi_source import SourceResult, aggregate
 
 def test_two_sources_agree_and_corroborate():
     report = aggregate("fixtures", [
-        SourceResult("a", "fixtures", [{"id": 1, "home_team": "A", "score": 2}]),
-        SourceResult("b", "fixtures", [{"id": 1, "home_team": "A", "score": 2}]),
+        SourceResult("a", "fixtures", [{"canonical_id": "fixture:A-B-2026-11-30T10:00Z", "home_team": "A", "score": 2}]),
+        SourceResult("b", "fixtures", [{"canonical_id": "fixture:A-B-2026-11-30T10:00Z", "home_team": "A", "score": 2}]),
     ])
     assert len(report.records) == 1
     assert report.records[0].status == "CORROBORATED"
@@ -14,8 +14,8 @@ def test_two_sources_agree_and_corroborate():
 
 def test_conflicts_are_not_silently_resolved():
     report = aggregate("fixtures", [
-        SourceResult("a", "fixtures", [{"id": 1, "score": 2}]),
-        SourceResult("b", "fixtures", [{"id": 1, "score": 1}]),
+        SourceResult("a", "fixtures", [{"canonical_id": "fixture:A-B-2026-11-30T10:00Z", "score": 2}]),
+        SourceResult("b", "fixtures", [{"canonical_id": "fixture:A-B-2026-11-30T10:00Z", "score": 1}]),
     ])
     record = report.records[0]
     assert record.status == "CONFLICT"
@@ -25,7 +25,7 @@ def test_conflicts_are_not_silently_resolved():
 
 def test_failed_provider_is_reported():
     report = aggregate("fixtures", [
-        SourceResult("a", "fixtures", [{"id": 1}]),
+        SourceResult("a", "fixtures", [{"canonical_id": "fixture:A-B-2026-11-30T10:00Z"}]),
         SourceResult("b", "fixtures", error="timeout"),
     ])
     assert report.successful_sources == 1
