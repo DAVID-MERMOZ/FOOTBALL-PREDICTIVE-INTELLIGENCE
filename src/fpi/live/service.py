@@ -13,6 +13,7 @@ from fpi.data.notification_store import PostgresDeliveryStore
 from fpi.data.halftime_archive import PostgresHalfTimeArchive
 from fpi.ingestion.providers import ApiFootballProvider
 from fpi.live.runner import HalfTimeRunner
+from fpi.live.result_verifier import HalfTimeResultVerifier
 from fpi.notifications.telegram import TelegramNotifier
 
 
@@ -42,7 +43,7 @@ async def build_runner() -> HalfTimeRunner:
         )
         return response.get("items") or None
 
-    return HalfTimeRunner(
+    runner = HalfTimeRunner(
         fetch_live_matches=fetch_live_matches,
         fetch_optional_data=fetch_optional_data,
         notifier=notifier,
@@ -50,6 +51,8 @@ async def build_runner() -> HalfTimeRunner:
         archive_store=PostgresHalfTimeArchive(settings.database_url),
         optional_timeout=8.0,
     )
+    runner.result_provider = provider
+    return runner
 
 
 async def main() -> None:
@@ -58,8 +61,9 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     runner = await build_runner()
+    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=10)
     logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 60s")
-    await runner.run_forever(interval_seconds=60)
+    await asyncio.gather(runner.run_forever(interval_seconds=60), verifier.run_forever(interval_seconds=1800))
 
 
 if __name__ == "__main__":
