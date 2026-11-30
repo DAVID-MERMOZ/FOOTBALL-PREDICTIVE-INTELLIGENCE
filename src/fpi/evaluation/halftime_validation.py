@@ -1,7 +1,9 @@
-"""Validation dédiée aux prédictions émises à la mi-temps.
+"""Validation des prédictions émises à la mi-temps.
 
-Une prédiction HT est légitime après le coup d'envoi, mais doit être archivée
-avant la fin du match. Les résultats doivent être vérifiés indépendamment.
+Le résultat final est vérifié par une source externe. L'API utilisée ne donnant
+pas l'heure exacte du coup de sifflet, result_verified_at est une heure de
+consultation du résultat, et non finished_at. La preuve d'antériorité repose
+sur l'archive créée lorsque le statut du match était explicitement HT.
 Aucun entraînement ni activation automatique n'est effectué ici.
 """
 from __future__ import annotations
@@ -33,8 +35,8 @@ def _probs(row: Mapping[str, Any]) -> tuple[float, float, float]:
     raw = row.get("probabilities")
     if not isinstance(raw, Mapping):
         raise ValueError("probabilities home/draw/away requises")
-    values = tuple(float(raw.get(k)) for k in OUTCOMES)
-    if any(not math.isfinite(v) or not 0 <= v <= 1 for v in values):
+    values = tuple(float(raw.get(key)) for key in OUTCOMES)
+    if any(not math.isfinite(value) or not 0 <= value <= 1 for value in values):
         raise ValueError("probabilité invalide")
     if not math.isclose(sum(values), 1.0, abs_tol=1e-6):
         raise ValueError("les probabilités doivent totaliser 1")
@@ -42,7 +44,7 @@ def _probs(row: Mapping[str, Any]) -> tuple[float, float, float]:
 
 
 def eligible_halftime_records(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Garde les archives HT authentiques, antérieures à la fin et vérifiées."""
+    """Ne conserve que les archives HT antérieures au résultat final vérifié."""
     eligible: list[tuple[datetime, dict[str, Any]]] = []
     seen: set[str] = set()
     for row in records:
@@ -55,11 +57,11 @@ def eligible_halftime_records(records: Iterable[Mapping[str, Any]]) -> list[dict
         match_id = str(row.get("match_id") or "")
         if not match_id or match_id in seen:
             continue
+        kickoff = _utc(row.get("kickoff_at"))
         observed = _utc(row.get("observed_at"))
         predicted = _utc(row.get("predicted_at"))
-        finished = _utc(row.get("finished_at"))
-        kickoff = _utc(row.get("kickoff_at"))
-        if not kickoff <= observed <= predicted < finished:
+        checked = _utc(row.get("result_verified_at"))
+        if not kickoff <= observed <= predicted < checked:
             continue
         _probs(row)
         _result(row)
@@ -87,18 +89,18 @@ def chronological_halftime_holdout(
 def evaluate_halftime_probabilities(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     rows = list(records)
     if not rows:
-        raise ValueError("aucune archive HT à évaluer")
+        raise ValueError("aucune archive HT éligible à évaluer")
     brier = logloss = 0.0
     correct = 0
     for row in rows:
-        p = _probs(row)
+        probabilities = _probs(row)
         actual = _result(row)
         index = OUTCOMES.index(actual)
         brier += sum((value - (1.0 if i == index else 0.0)) ** 2
-                     for i, value in enumerate(p)) / 2
-        logloss -= math.log(max(p[index], 1e-15))
-        correct += OUTCOMES[p.index(max(p))] == actual
-    n = len(rows)
-    return {"sample_size": n, "brier_score": brier / n,
-            "log_loss": logloss / n, "accuracy": correct / n,
+                     for i, value in enumerate(probabilities)) / 2
+        logloss -= math.log(max(probabilities[index], 1e-15))
+        correct += OUTCOMES[probabilities.index(max(probabilities))] == actual
+    count = len(rows)
+    return {"sample_size": count, "brier_score": brier / count,
+            "log_loss": logloss / count, "accuracy": correct / count,
             "note": "Évaluation descriptive sur archives HT vérifiées; aucune garantie."}
