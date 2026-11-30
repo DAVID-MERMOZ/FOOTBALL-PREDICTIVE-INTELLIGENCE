@@ -43,3 +43,19 @@ donc pas supposés être la même personne.
 Exemple d'appel conceptuel : demander les compositions avec l'identifiant de match
 canonique précédemment établi. Ne pas transmettre un identifiant API-Football comme
 s'il s'agissait d'un identifiant universel.
+
+
+## Absences, événements et statistiques par rencontre
+
+L'adaptateur API-Football conserve désormais, pour les absences, le type, le motif,
+la date, l'équipe, le joueur et les identifiants propres à l'API. La clé joueur est
+explicitement préfixée par le fournisseur. Elle ne permet donc pas de fusionner
+automatiquement le même joueur entre deux fournisseurs. Une absence ne reçoit une
+identité de rencontre canonique que si le match a été préalablement rapproché et que
+`match_canonical_id` est fourni.
+
+Les événements conservent la minute, le temps additionnel, l'équipe, le joueur, le type
+et le détail. Les statistiques sont structurées par équipe et ne sont rapprochées
+entre sources que lorsqu'une identité canonique de match est fournie. Les données
+manquantes restent manquantes : aucune absence, statistique ou identité de joueur
+n'est déduite par défaut.
