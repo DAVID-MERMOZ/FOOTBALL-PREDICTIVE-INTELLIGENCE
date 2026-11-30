@@ -45,3 +45,21 @@ def test_quota_guard_allows_reserved_request():
         assert result["items"][0]["status"] == "HT"
 
     asyncio.run(scenario())
+
+
+def test_startup_preflight_propagates_missing_migration_error():
+    async def scenario():
+        guard = PostgresDailyQuotaGuard("postgresql://unused", daily_limit=90)
+
+        def missing_migrations():
+            raise RuntimeError("Migrations Supabase FPI manquantes: notification_deliveries")
+
+        guard._check_ready_sync = missing_migrations
+        try:
+            await guard.check_ready()
+        except RuntimeError as exc:
+            assert "notification_deliveries" in str(exc)
+        else:
+            raise AssertionError("Le démarrage aurait dû signaler la migration manquante")
+
+    asyncio.run(scenario())
