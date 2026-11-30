@@ -12,6 +12,9 @@ Cette première installation dépose uniquement le socle documentaire. Les fourn
 - Aucun entraînement ni ajustement avant 100 matchs terminés et vérifiés.
 - Le seuil de 100 matchs ne déclenche jamais un apprentissage automatique : une évaluation documentée et une approbation distincte seront nécessaires.
 
+## Déploiement
+Consulter [la procédure de mise en service contrôlée](docs/DEPLOYMENT_FPI.md). Les migrations SQL ne doivent être appliquées que dans un projet Supabase dédié à FPI.
+
 ## Sécurité
 Ne jamais publier de secrets, clés API, identifiants Supabase ou jetons Telegram. Utiliser des variables d'environnement et garder `.env` hors Git.
 
