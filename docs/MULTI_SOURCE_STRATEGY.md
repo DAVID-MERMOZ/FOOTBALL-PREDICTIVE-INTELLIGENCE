@@ -24,3 +24,22 @@ Compositions, absences, événements et statistiques gardent leur structure mét
 Les adaptateurs ne sont pas encore un service de collecte actif. Les clés API doivent être obtenues gratuitement par l'utilisateur, configurées dans des secrets d'environnement et jamais commitées. Le stockage brut permanent et le déploiement Supabase FPI restent à connecter. Aucune donnée réelle n'a encore été collectée ni évaluée.
 
 Les quotas, tarifs et couvertures changent : vérifier les pages officielles avant activation. API-Football documente les endpoints fixtures, lineups, injuries, events et statistics; la disponibilité réelle varie par compétition et saison.
+
+
+## Compositions et identité des joueurs
+
+L'adaptateur API-Football normalise désormais les compositions en séparant explicitement
+les titulaires (`role=starter`) et les remplaçants (`role=substitute`). Chaque joueur
+conserve son identifiant propre au fournisseur, son nom, son numéro, son poste et sa
+position de grille lorsqu'ils sont fournis.
+
+Une composition n'est rapprochée d'un match multi-fournisseur que si l'appel transmet
+`match_canonical_id`, déjà résolu à partir de l'identité canonique du match. Sans cette
+clé, la composition reste exploitable isolément mais n'est pas fusionnée avec une autre
+source. Les identifiants numériques de joueurs et de clubs restent propres à leur API :
+aucune fusion inter-fournisseurs n'est faite sur ces seuls nombres. Les homonymes ne sont
+donc pas supposés être la même personne.
+
+Exemple d'appel conceptuel : demander les compositions avec l'identifiant de match
+canonique précédemment établi. Ne pas transmettre un identifiant API-Football comme
+s'il s'agissait d'un identifiant universel.
