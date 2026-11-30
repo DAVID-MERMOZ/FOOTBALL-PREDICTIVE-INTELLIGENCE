@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
 from fpi.config import settings
 from fpi.data.notification_store import PostgresDeliveryStore
@@ -70,8 +71,25 @@ async def main() -> None:
     )
     runner = await build_runner()
     verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=1)
-    logging.getLogger("fpi.live").info("FPI halftime monitor started; persistent API-Football budget=90 requests/day; polling >=1200s")
-    await asyncio.gather(runner.run_forever(interval_seconds=max(1200, settings.fpi_live_poll_seconds)), verifier.run_forever(interval_seconds=max(43200, settings.fpi_result_check_interval_seconds)))
+    mode = os.getenv("FPI_RUN_MODE", "continuous").strip().lower()
+    logger = logging.getLogger("fpi.live")
+    if mode == "live-once":
+        logger.info("FPI scheduled live check started")
+        results = await runner.poll_once()
+        logger.info("FPI scheduled live check finished: %s", results)
+        return
+    if mode == "results-once":
+        logger.info("FPI scheduled final-result verification started")
+        result = await verifier.run_once()
+        logger.info("FPI scheduled final-result verification finished: %s", result)
+        return
+    if mode != "continuous":
+        raise RuntimeError("FPI_RUN_MODE doit être continuous, live-once ou results-once")
+    logger.info("FPI halftime monitor started; persistent API-Football budget=90 requests/day; polling >=1200s")
+    await asyncio.gather(
+        runner.run_forever(interval_seconds=max(1200, settings.fpi_live_poll_seconds)),
+        verifier.run_forever(interval_seconds=max(43200, settings.fpi_result_check_interval_seconds)),
+    )
 
 
 if __name__ == "__main__":
