@@ -133,9 +133,23 @@ class HalfTimeRunner:
 
     async def poll_once(self) -> list[dict[str, Any]]:
         """Une panne du flux principal est remontée; chaque match est isolé."""
+        logger = logging.getLogger(__name__)
+        cycle_started = datetime.now(timezone.utc)
         fixtures = await self.fetch_live_matches()
         candidates = find_half_time_matches(fixtures)
-        return await asyncio.gather(*(self.process_match(match) for match in candidates))
+        logger.info(
+            "FPI live poll: fixtures=%d halftime_candidates=%d observed_at=%s",
+            len(fixtures), len(candidates), cycle_started.isoformat(),
+        )
+        results = await asyncio.gather(*(self.process_match(match) for match in candidates))
+        counts: dict[str, int] = {}
+        for result in results:
+            status = str(result.get("status", "unknown"))
+            counts[status] = counts.get(status, 0) + 1
+            if status in {"failed", "skipped"}:
+                logger.warning("FPI halftime match outcome: %s", result)
+        logger.info("FPI live poll completed: outcomes=%s", counts)
+        return results
 
     async def run_forever(self, interval_seconds: int = 60) -> None:
         if interval_seconds < 15:
