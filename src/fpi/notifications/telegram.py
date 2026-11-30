@@ -24,6 +24,8 @@ def render_half_time_message(match: dict[str, Any], analysis: dict[str, Any]) ->
         lines.append(f"Analyse : <b>{html.escape(str(prediction))}</b>")
     elif status == "no_validated_model":
         lines.append("Prédiction : modèle validé non disponible pour le moment.")
+    elif status == "prediction_error":
+        lines.append("Prédiction : moteur momentanément indisponible ; alerte de score maintenue.")
     else:
         lines.append(f"Prédiction : {html.escape(str(status))}")
     coverage = analysis.get("data_coverage")
