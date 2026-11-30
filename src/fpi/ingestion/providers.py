@@ -1,9 +1,110 @@
-"""Adaptateurs HTTP facultatifs. Les clés API sont lues uniquement depuis l'environnement."""
+"""Adaptateurs HTTP et normalisation canonique des fournisseurs football."""
 from __future__ import annotations
 
 import os
+import re
+import unicodedata
+from datetime import datetime, timezone
 from typing import Any
 import httpx
+
+
+def _slug(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def _fixture_key(home: Any, away: Any, kickoff: Any) -> str | None:
+    if not home or not away or not kickoff:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(kickoff).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            return None
+        stamp = dt.astimezone(timezone.utc).isoformat(timespec="minutes")
+    except ValueError:
+        return None
+    return f"{_slug(home)}|{_slug(away)}|{stamp}"
+
+
+def _api_football_normalize(resource: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for row in rows:
+        if resource in {"fixtures", "results"}:
+            fx, teams, league, goals = (row.get(k) or {} for k in ("fixture", "teams", "league", "goals"))
+            home, away = (teams.get(k) or {} for k in ("home", "away"))
+            kickoff = fx.get("date")
+            key = _fixture_key(home.get("name"), away.get("name"), kickoff)
+            item = {
+                "canonical_id": key, "source_id": fx.get("id"),
+                "home_team": home.get("name"), "away_team": away.get("name"),
+                "home_team_source_id": home.get("id"), "away_team_source_id": away.get("id"),
+                "kickoff": kickoff, "status": (fx.get("status") or {}).get("short"),
+                "competition": league.get("name"), "season": league.get("season"),
+                "home_score": (goals or {}).get("home"), "away_score": (goals or {}).get("away"),
+                "venue": (fx.get("venue") or {}).get("name"),
+            }
+            if key:
+                out.append(item)
+        elif resource == "lineups":
+            team = row.get("team") or {}
+            out.append({
+                "team_source_id": team.get("id"), "team": team.get("name"),
+                "formation": row.get("formation"), "coach": (row.get("coach") or {}).get("name"),
+                "starting_xi": row.get("startXI") or [], "substitutes": row.get("substitutes") or [],
+            })
+        elif resource == "absences":
+            player, team, fixture = row.get("player") or {}, row.get("team") or {}, row.get("fixture") or {}
+            out.append({
+                "player_source_id": player.get("id"), "player": player.get("name"),
+                "team": team.get("name"), "fixture_source_id": fixture.get("id"),
+                "type": row.get("type"), "reason": row.get("reason"),
+                "date": fixture.get("date"),
+            })
+        elif resource == "events":
+            out.append({
+                "source_id": row.get("id"), "elapsed": (row.get("time") or {}).get("elapsed"),
+                "team": (row.get("team") or {}).get("name"),
+                "player": (row.get("player") or {}).get("name"),
+                "type": row.get("type"), "detail": row.get("detail"),
+            })
+        elif resource == "statistics":
+            out.append({
+                "team": (row.get("team") or {}).get("name"),
+                "statistics": row.get("statistics") or [],
+            })
+        elif resource == "squads":
+            team = row.get("team") or {}
+            for player in row.get("players") or []:
+                out.append({
+                    "player_source_id": player.get("id"), "player": player.get("name"),
+                    "team": team.get("name"), "position": player.get("position"),
+                    "number": player.get("number"),
+                })
+    return out
+
+
+def _football_data_normalize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for row in rows:
+        home, away = row.get("homeTeam") or {}, row.get("awayTeam") or {}
+        utc_date = row.get("utcDate")
+        key = _fixture_key(home.get("name"), away.get("name"), utc_date)
+        if not key:
+            continue
+        score = row.get("score") or {}
+        full = score.get("fullTime") or {}
+        out.append({
+            "canonical_id": key, "source_id": row.get("id"),
+            "home_team": home.get("name"), "away_team": away.get("name"),
+            "home_team_source_id": home.get("id"), "away_team_source_id": away.get("id"),
+            "kickoff": utc_date, "status": row.get("status"),
+            "competition": (row.get("competition") or {}).get("name"),
+            "season": (row.get("season") or {}).get("startDate"),
+            "home_score": full.get("home"), "away_score": full.get("away"),
+            "matchday": row.get("matchday"),
+        })
+    return out
 
 
 class JsonApiProvider:
@@ -17,83 +118,80 @@ class JsonApiProvider:
         self.timeout = timeout
 
     async def request(self, path: str, params: dict[str, Any] | None = None) -> Any:
-        merged = {**self.default_params, **(params or {})}
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.get(
                 f"{self.base_url}/{path.lstrip('/')}",
-                headers=self.headers, params=merged
+                headers=self.headers, params={**self.default_params, **(params or {})}
             )
             response.raise_for_status()
             return response.json()
 
 
 class ApiFootballProvider(JsonApiProvider):
-    """API-Football v3. Resource mapping is intentionally explicit."""
+    """API-Football v3; retourne des champs canoniques plus les IDs source."""
     name = "api-football"
 
     def __init__(self):
         key = os.getenv("API_FOOTBALL_KEY")
         if not key:
             raise RuntimeError("API_FOOTBALL_KEY absent")
-        super().__init__(
-            "https://v3.football.api-sports.io",
-            headers={"x-apisports-key": key},
-        )
+        super().__init__("https://v3.football.api-sports.io",
+                         headers={"x-apisports-key": key})
 
     async def fetch(self, resource: str, **params: Any) -> dict[str, Any]:
         routes = {
-            "fixtures": "fixtures", "lineups": "fixtures", "events": "fixtures/events",
+            "fixtures": "fixtures", "lineups": "fixtures/lineups", "events": "fixtures/events",
             "statistics": "fixtures/statistics", "absences": "injuries",
             "results": "fixtures", "squads": "players/squads",
         }
         if resource not in routes:
             raise ValueError(f"Ressource non prise en charge: {resource}")
         query = dict(params)
-        if resource in {"lineups", "events", "statistics", "results"} and "match_id" in query:
+        if "match_id" in query:
             query["fixture"] = query.pop("match_id")
+        if resource in {"fixtures", "results"} and "fixture" in query:
+            query["id"] = query.pop("fixture")
         if resource == "results":
             query.setdefault("status", "FT")
         payload = await self.request(routes[resource], query)
-        # Provider-specific JSON is retained by the caller's raw-payload layer.
-        # Mapping is deliberately not guessed: unnormalized provider records are rejected.
-        data = payload.get("response", [])
-        return {"items": data, "provider_meta": {"errors": payload.get("errors", {})}}
+        if payload.get("errors"):
+            raise RuntimeError(f"API-Football errors: {payload['errors']}")
+        return {"items": _api_football_normalize(resource, payload.get("response", [])),
+                "raw_payload": payload}
 
 
 class FootballDataOrgProvider(JsonApiProvider):
-    """football-data.org v4 adapter for fixtures/results/standings."""
+    """football-data.org v4: calendrier et résultats, pas de lineups/absences."""
     name = "football-data-org"
 
     def __init__(self):
         token = os.getenv("FOOTBALL_DATA_TOKEN")
         if not token:
             raise RuntimeError("FOOTBALL_DATA_TOKEN absent")
-        super().__init__(
-            "https://api.football-data.org/v4",
-            headers={"X-Auth-Token": token},
-        )
+        super().__init__("https://api.football-data.org/v4",
+                         headers={"X-Auth-Token": token})
 
     async def fetch(self, resource: str, **params: Any) -> dict[str, Any]:
         if resource not in {"fixtures", "results"}:
             raise ValueError(f"football-data.org ne fournit pas {resource} via cet adaptateur")
-        competition = params.pop("competition", None)
+        query = dict(params)
+        competition = query.pop("competition", None)
         if not competition:
             raise ValueError("Paramètre competition requis (ex: PL, PD, BL1)")
-        payload = await self.request(f"competitions/{competition}/matches", params)
+        payload = await self.request(f"competitions/{competition}/matches", query)
         matches = payload.get("matches", [])
         if resource == "results":
             matches = [m for m in matches if m.get("status") == "FINISHED"]
-        return {"items": matches}
+        return {"items": _football_data_normalize(matches), "raw_payload": payload}
 
 
 class StatsBombOpenDataProvider:
-    """Archive publique statique: recherche historique, pas un flux live."""
+    """Archives historiques StatsBomb; ce n'est pas un flux live."""
     name = "statsbomb-open-data"
 
     async def fetch(self, resource: str, **params: Any) -> dict[str, Any]:
-        if resource not in {"events", "lineups", "fixtures", "results"}:
-            raise ValueError(f"StatsBomb Open Data ne couvre pas {resource} ici")
-        # GitHub raw content is fetched only for explicitly supplied file paths.
+        if resource not in {"events", "lineups", "fixtures"}:
+            raise ValueError(f"StatsBomb Open Data ne couvre pas {resource}")
         path = params.get("path")
         if not path:
             raise ValueError("Fournir path vers un fichier JSON du dépôt StatsBomb Open Data")
@@ -102,5 +200,5 @@ class StatsBombOpenDataProvider:
             response = await client.get(url)
             response.raise_for_status()
             payload = response.json()
-        items = payload if isinstance(payload, list) else [payload]
-        return {"items": items}
+        rows = payload if isinstance(payload, list) else [payload]
+        return {"items": rows, "raw_payload": payload}
