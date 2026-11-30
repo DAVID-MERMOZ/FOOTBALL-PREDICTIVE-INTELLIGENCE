@@ -32,7 +32,7 @@ class PostgresDeliveryStore:
             values (%s, %s, 'processing', now(), now())
             on conflict (match_key, notification_key) do update
               set status = 'processing', claimed_at = now(), updated_at = now(),
-                  attempt_count = public.notification_deliveries.attempt_count + 1,
+                  attempt_count = notification_deliveries.attempt_count + 1,
                   last_error = null
               where public.notification_deliveries.status = 'failed'
                  or (public.notification_deliveries.status = 'processing'
