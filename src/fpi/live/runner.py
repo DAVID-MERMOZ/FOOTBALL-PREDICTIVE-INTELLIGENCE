@@ -57,6 +57,7 @@ class HalfTimeRunner:
         delivery_store: DeliveryStore | None = None,
         archive_store: Any = None,
         optional_timeout: float = 8.0,
+        optional_resources: tuple[str, ...] | None = None,
     ):
         self.fetch_live_matches = fetch_live_matches
         self.fetch_optional_data = fetch_optional_data
@@ -65,6 +66,7 @@ class HalfTimeRunner:
         self.delivery_store = delivery_store or InMemoryDeliveryStore()
         self.archive_store = archive_store
         self.optional_timeout = optional_timeout
+        self.optional_resources = optional_resources if optional_resources is not None else self.OPTIONAL_RESOURCES
 
     async def _optional(self, resource: str, match: dict[str, Any]) -> Any:
         try:
@@ -85,9 +87,9 @@ class HalfTimeRunner:
 
         try:
             values = await asyncio.gather(*(
-                self._optional(resource, match) for resource in self.OPTIONAL_RESOURCES
+                self._optional(resource, match) for resource in self.optional_resources
             ))
-            optional = dict(zip(self.OPTIONAL_RESOURCES, values))
+            optional = dict(zip(self.optional_resources, values))
             context = build_half_time_context(
                 match,
                 observed_at=datetime.now(timezone.utc),
