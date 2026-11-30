@@ -27,7 +27,29 @@ def _fixture_key(home: Any, away: Any, kickoff: Any) -> str | None:
     return f"{_slug(home)}|{_slug(away)}|{stamp}"
 
 
-def _api_football_normalize(resource: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _normalize_lineup_players(rows: list[dict[str, Any]], role: str) -> list[dict[str, Any]]:
+    """Keep provider IDs namespaced; never infer cross-provider player identity."""
+    normalized = []
+    for entry in rows:
+        player = entry.get("player") or {}
+        name = player.get("name")
+        if not name:
+            continue
+        normalized.append({
+            "player": name,
+            "player_source_id": player.get("id"),
+            "shirt_number": player.get("number"),
+            "position": player.get("pos"),
+            "grid": player.get("grid"),
+            "role": role,
+        })
+    return normalized
+
+
+def _api_football_normalize(
+    resource: str, rows: list[dict[str, Any]],
+    match_canonical_id: str | None = None,
+) -> list[dict[str, Any]]:
     out = []
     for row in rows:
         if resource in {"fixtures", "results"}:
@@ -48,11 +70,25 @@ def _api_football_normalize(resource: str, rows: list[dict[str, Any]]) -> list[d
                 out.append(item)
         elif resource == "lineups":
             team = row.get("team") or {}
-            out.append({
-                "team_source_id": team.get("id"), "team": team.get("name"),
-                "formation": row.get("formation"), "coach": (row.get("coach") or {}).get("name"),
-                "starting_xi": row.get("startXI") or [], "substitutes": row.get("substitutes") or [],
-            })
+            team_name = team.get("name")
+            # Cross-source identity is allowed only when the caller supplies
+            # the already-resolved provider-neutral match identity.
+            canonical_id = (
+                f"{match_canonical_id}|{_slug(team_name)}"
+                if match_canonical_id and team_name else None
+            )
+            item = {
+                "team_source_id": team.get("id"), "team": team_name,
+                "team_canonical_key": _slug(team_name) or None,
+                "formation": row.get("formation"),
+                "coach": (row.get("coach") or {}).get("name"),
+                "starting_xi": _normalize_lineup_players(row.get("startXI") or [], "starter"),
+                "substitutes": _normalize_lineup_players(row.get("substitutes") or [], "substitute"),
+            }
+            if canonical_id:
+                item["canonical_id"] = canonical_id
+                item["match_canonical_id"] = match_canonical_id
+            out.append(item)
         elif resource == "absences":
             player, team, fixture = row.get("player") or {}, row.get("team") or {}, row.get("fixture") or {}
             out.append({
@@ -153,11 +189,13 @@ class ApiFootballProvider(JsonApiProvider):
             query["id"] = query.pop("fixture")
         if resource == "results":
             query.setdefault("status", "FT")
+        match_canonical_id = query.pop("match_canonical_id", None)
         payload = await self.request(routes[resource], query)
         if payload.get("errors"):
             raise RuntimeError(f"API-Football errors: {payload['errors']}")
-        return {"items": _api_football_normalize(resource, payload.get("response", [])),
-                "raw_payload": payload}
+        return {"items": _api_football_normalize(
+                    resource, payload.get("response", []), match_canonical_id
+                ), "raw_payload": payload}
 
 
 class FootballDataOrgProvider(JsonApiProvider):
