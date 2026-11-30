@@ -38,12 +38,12 @@ class AggregationReport:
 
 def _identity(resource: str, item: dict[str, Any]) -> str | None:
     """Use stable provider-neutral identifiers; never fuzzy-merge unknown records."""
-    for key in ("canonical_id", "match_id", "fixture_id", "player_id", "team_id", "id"):
+    for key in ("canonical_id",):
         value = item.get(key)
         if value is not None and str(value).strip():
             return f"{resource}:{value}"
     # A deterministic natural key is accepted only when all components exist.
-    if resource == "fixtures":
+    if resource in {"fixtures", "results"}:
         keys = ("home_team", "away_team", "kickoff")
         if all(item.get(k) for k in keys):
             return "fixtures:" + "|".join(str(item[k]).strip().lower() for k in keys)
