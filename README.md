@@ -3,7 +3,9 @@
 Projet indépendant de collecte, d'analyse et de prédiction du football.
 
 ## État du projet
-Le dépôt contient les collecteurs multi-sources, les fondations de l'analyse pré-match, le module de détection HT, l'envoi Telegram, l'archivage et la vérification des résultats, ainsi que les contrôles de validation statistique et de quota API. La CI GitHub jusqu'au run 95 est réussie.\n\nLe service de production n'est toutefois pas encore activé : les migrations restent à appliquer au Supabase FPI, les secrets doivent être configurés sur un hébergement permanent et un test réel de bout en bout reste nécessaire. Aucun pronostic probabiliste validé n'est actuellement annoncé.
+Le dépôt contient les collecteurs multi-sources, les fondations de l'analyse pré-match, le module de détection HT, l'envoi Telegram, l'archivage et la vérification des résultats, ainsi que les contrôles de validation statistique et de quota API. Les exécutions CI jusqu'au run 102 sont réussies ; la validation de la construction Docker est en cours.
+
+Le service de production n'est toutefois pas encore activé : les migrations restent à appliquer au Supabase FPI, les secrets doivent être configurés sur un hébergement permanent et un test réel de bout en bout reste nécessaire. Aucun pronostic probabiliste validé n'est actuellement annoncé.
 
 ## Principes
 - Séparation stricte du projet BPI Basketball.
