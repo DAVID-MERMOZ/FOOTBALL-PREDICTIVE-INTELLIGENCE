@@ -1,6 +1,6 @@
 # Exécution du module mi-temps
 
-Le module est orchestré par `fpi.live.runner.HalfTimeRunner`.
+Le module est orchestré par `fpi.live.runner.HalfTimeRunner`. Le service prêt à configurer est lançable avec `python -m fpi.live.service` et utilise l'adaptateur API-Football ainsi que Telegram.
 Il reçoit deux fonctions d'accès aux données (liste live et enrichissements),
 un notifier et, en production, un dépôt de déduplication persistant.
 
