@@ -28,3 +28,33 @@ def test_football_data_fixture_uses_same_canonical_key():
     item = _football_data_normalize(rows)[0]
     assert item["source_id"] == 999
     assert item["canonical_id"] == "team-a|team-b|2026-11-30T18:00+00:00"
+
+
+def test_api_football_lineup_preserves_starters_and_substitutes():
+    rows = [{
+        "team": {"id": 10, "name": "Team A"},
+        "formation": "4-3-3",
+        "coach": {"name": "Coach A"},
+        "startXI": [{"player": {"id": 1, "name": "Player One", "number": 9, "pos": "F", "grid": "1:1"}}],
+        "substitutes": [{"player": {"id": 2, "name": "Player Two", "number": 10, "pos": "M"}}],
+    }]
+    item = _api_football_normalize(
+        "lineups", rows, "team-a|team-b|2026-11-30T18:00+00:00"
+    )[0]
+    assert item["canonical_id"] == "team-a|team-b|2026-11-30T18:00+00:00|team-a"
+    assert item["formation"] == "4-3-3"
+    assert item["starting_xi"][0]["role"] == "starter"
+    assert item["starting_xi"][0]["player_source_id"] == 1
+    assert item["substitutes"][0]["role"] == "substitute"
+    assert item["substitutes"][0]["player"] == "Player Two"
+
+
+def test_lineup_without_resolved_match_identity_is_not_cross_source_mergeable():
+    rows = [{
+        "team": {"id": 10, "name": "Team A"},
+        "startXI": [{"player": {"id": 1, "name": "Player One"}}],
+        "substitutes": [],
+    }]
+    item = _api_football_normalize("lineups", rows)[0]
+    assert "canonical_id" not in item
+    assert item["starting_xi"][0]["player"] == "Player One"
