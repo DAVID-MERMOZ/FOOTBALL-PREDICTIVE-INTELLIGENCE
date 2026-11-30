@@ -194,8 +194,8 @@ class ApiFootballProvider(JsonApiProvider):
     """API-Football v3; retourne des champs canoniques plus les IDs source."""
     name = "api-football"
 
-    def __init__(self):
-        key = os.getenv("API_FOOTBALL_KEY")
+    def __init__(self, api_key: str | None = None):
+        key = api_key or os.getenv("API_FOOTBALL_KEY")
         if not key:
             raise RuntimeError("API_FOOTBALL_KEY absent")
         super().__init__("https://v3.football.api-sports.io",
