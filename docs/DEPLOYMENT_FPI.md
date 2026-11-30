@@ -20,11 +20,18 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 Dans le SQL Editor du nouveau projet FPI, exécuter séparément et dans cet ordre :
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/20261130103000_secure_tables_and_learning_gate.sql`
-3. `supabase/migrations/20261130104500_validate_match_team_links_and_results.sql`\n4. `supabase/migrations/20261130140000_halftime_notification_outbox.sql`\n5. `supabase/migrations/20261130150000_halftime_prediction_archive.sql`\n6. `supabase/migrations/20261130153000_halftime_archive_source_fixture.sql`\n7. `supabase/migrations/20261130160000_halftime_archive_validation_timestamps.sql`\n8. `supabase/migrations/20261130170000_provider_daily_request_usage.sql`
+3. `supabase/migrations/20261130104500_validate_match_team_links_and_results.sql`
+4. `supabase/migrations/20261130140000_halftime_notification_outbox.sql`
+5. `supabase/migrations/20261130150000_halftime_prediction_archive.sql`
+6. `supabase/migrations/20261130153000_halftime_archive_source_fixture.sql`
+7. `supabase/migrations/20261130160000_halftime_archive_validation_timestamps.sql`
+8. `supabase/migrations/20261130170000_provider_daily_request_usage.sql`
 
 Si une migration échoue, arrêter immédiatement. Ne pas poursuivre avec les suivantes et ne pas supprimer les protections RLS pour contourner l'erreur. Corriger d'abord la migration puis recommencer selon l'état réel de la base.
 
-Le service vérifie au démarrage la présence des trois tables runtime `notification_deliveries`, `halftime_prediction_archive` et `provider_daily_request_usage`. Ce contrôle ne remplace pas les vérifications complètes ci-dessous.\n\n## Étape C — contrôles SQL après migration
+Le service vérifie au démarrage la présence des trois tables runtime `notification_deliveries`, `halftime_prediction_archive` et `provider_daily_request_usage`. Ce contrôle ne remplace pas les vérifications complètes ci-dessous.
+
+## Étape C — contrôles SQL après migration
 Exécuter ces requêtes en lecture seule dans le SQL Editor :
 
 ```sql
@@ -50,7 +57,7 @@ where routine_schema = 'public'
 order by routine_name;
 ```
 
-Résultat attendu : 18 tables avec `rowsecurity = true`, une ligne dans `learning_gate` avec `learning_enabled = false`, et trois fonctions listées.
+Résultat attendu : les tables du schéma initial ont `rowsecurity = true`, une ligne dans `learning_gate` avec `learning_enabled = false`, et les trois fonctions sont listées. Les tables runtime ajoutées ensuite doivent également avoir RLS activé.
 
 Vérifier aussi dans Supabase **Security Advisor** qu'aucune table exposée n'est accessible publiquement. À ce stade, l'absence de politiques client est intentionnelle : l'application ne doit pas interroger directement la base avec une clé publique.
 
