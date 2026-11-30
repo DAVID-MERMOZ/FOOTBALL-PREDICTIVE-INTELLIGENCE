@@ -4,10 +4,12 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 
 ## État réel
 - Le dépôt GitHub et le workflow CI existent.
-- Les exécutions CI contrôlées jusqu'au run 102 sont réussies ; le run 103, qui ajoute la construction Docker, est en attente de validation.
+- Les runs CI 98 à 105 sont terminés avec succès. Le run 103 a notamment validé la construction de l'image Docker ; les runs 104 et 105 ont validé les mises à jour de documentation.
 - Le service mi-temps, l'archivage, la vérification des résultats et la protection de quota sont implémentés dans le dépôt.
-- Les migrations SQL sont versionnées, mais ne sont PAS encore appliquées à une base Supabase.
+- Les huit migrations SQL sont versionnées, mais ne sont PAS encore appliquées à une base Supabase.
 - Aucune clé API/Telegram ni connexion de production n'a été configurée ; aucune collecte réelle ni notification n'est confirmée.
+- Le service réserve au maximum 90 appels API-Football par jour UTC en base. Avec une vérification live toutes les 20 minutes, jusqu'à 72 appels/jour sont réservés à la détection ; la vérification des résultats et d'éventuelles requêtes externes consomment aussi ce budget.
+- Les enrichissements HT (statistiques, événements, compositions, absences) sont volontairement désactivés dans le runtime actuel (`optional_resources=()`) pour protéger le quota gratuit. L'alerte initiale est donc factuelle : équipes, score et statut HT ; elle ne constitue pas une analyse statistique.
 - L'apprentissage reste désactivé par défaut et ne doit pas être activé automatiquement au seuil de 100 matchs.
 
 ## Étape A — créer le projet isolé
