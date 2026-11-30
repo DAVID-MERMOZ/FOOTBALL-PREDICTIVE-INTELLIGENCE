@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Protocol
 
@@ -120,6 +121,6 @@ class HalfTimeRunner:
             try:
                 await self.poll_once()
             except Exception:
-                # Le prochain cycle retentera; brancher un logger/alerte en production.
-                pass
+                # Le prochain cycle retentera; l'erreur reste visible dans les logs.
+                logging.getLogger(__name__).exception("Échec du cycle de surveillance mi-temps")
             await asyncio.sleep(interval_seconds)
