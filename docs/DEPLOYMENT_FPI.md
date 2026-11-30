@@ -4,9 +4,10 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 
 ## État réel
 - Le dépôt GitHub et le workflow CI existent.
-- Les tests Python configurés dans GitHub Actions ont réussi sur les deux derniers commits contrôlés.
+- Les exécutions CI contrôlées jusqu'au run 95 sont réussies.
+- Le service mi-temps, l'archivage, la vérification des résultats et la protection de quota sont implémentés dans le dépôt.
 - Les migrations SQL sont versionnées, mais ne sont PAS encore appliquées à une base Supabase.
-- Aucun fournisseur football/cotes n'est encore connecté ; aucune collecte réelle n'a commencé.
+- Aucune clé API/Telegram ni connexion de production n'a été configurée ; aucune collecte réelle ni notification n'est confirmée.
 - L'apprentissage reste désactivé par défaut et ne doit pas être activé automatiquement au seuil de 100 matchs.
 
 ## Étape A — créer le projet isolé
@@ -19,11 +20,11 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 Dans le SQL Editor du nouveau projet FPI, exécuter séparément et dans cet ordre :
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/20261130103000_secure_tables_and_learning_gate.sql`
-3. `supabase/migrations/20261130104500_validate_match_team_links_and_results.sql`
+3. `supabase/migrations/20261130104500_validate_match_team_links_and_results.sql`\n4. `supabase/migrations/20261130140000_halftime_notification_outbox.sql`\n5. `supabase/migrations/20261130150000_halftime_prediction_archive.sql`\n6. `supabase/migrations/20261130153000_halftime_archive_source_fixture.sql`\n7. `supabase/migrations/20261130160000_halftime_archive_validation_timestamps.sql`\n8. `supabase/migrations/20261130170000_provider_daily_request_usage.sql`
 
 Si une migration échoue, arrêter immédiatement. Ne pas poursuivre avec les suivantes et ne pas supprimer les protections RLS pour contourner l'erreur. Corriger d'abord la migration puis recommencer selon l'état réel de la base.
 
-## Étape C — contrôles SQL après migration
+Le service vérifie au démarrage la présence des trois tables runtime `notification_deliveries`, `halftime_prediction_archive` et `provider_daily_request_usage`. Ce contrôle ne remplace pas les vérifications complètes ci-dessous.\n\n## Étape C — contrôles SQL après migration
 Exécuter ces requêtes en lecture seule dans le SQL Editor :
 
 ```sql
@@ -55,7 +56,7 @@ Vérifier aussi dans Supabase **Security Advisor** qu'aucune table exposée n'es
 
 ## Étape D — secrets et hébergement
 - Héberger le backend dans un environnement serveur de confiance.
-- Définir les variables depuis un gestionnaire de secrets : `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, les clés du fournisseur football et du fournisseur de cotes.
+- Définir côté serveur `DATABASE_URL`, `API_FOOTBALL_KEY`, `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID`. Les variables Supabase nécessaires à l'application Streamlit restent distinctes.
 - La clé `service_role` ne doit jamais être utilisée dans le code exécuté dans le navigateur.
 - N'activer les notifications Telegram qu'après validation des prédictions et du canal.
 - Ne renseigner aucun fournisseur tant que ses conditions d'utilisation, quotas, couverture des compétitions, historique, compositions et blessures ne sont pas vérifiés.
@@ -64,4 +65,4 @@ Vérifier aussi dans Supabase **Security Advisor** qu'aucune table exposée n'es
 La base n'est considérée prête que lorsque les trois migrations ont été appliquées sans erreur, les contrôles SQL sont conformes, le Security Advisor est vérifié et les secrets sont configurés côté serveur. Cela ne signifie pas que le moteur prédictif ou la collecte sont opérationnels.
 
 ## Étape suivante après mise en service de la base
-Construire les adaptateurs de collecte avec stockage des réponses brutes, horodatage, source, déduplication et journal d'ingestion ; commencer en mode observation sans publier de pronostics.
+Déployer le processus permanent `python -m fpi.live.service` avec journaux accessibles. La cadence est au minimum 20 minutes, le contrôle des résultats toutes les 12 heures et le quota API-Football est plafonné à 90 appels/jour dans la base. Tester d'abord avec des secrets valides et un match réel en période HT ; ne pas annoncer le service comme actif avant réception d'une alerte vérifiée.
