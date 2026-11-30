@@ -55,6 +55,7 @@ class HalfTimeRunner:
         notifier: Any,
         predictor: Any = None,
         delivery_store: DeliveryStore | None = None,
+        archive_store: Any = None,
         optional_timeout: float = 8.0,
     ):
         self.fetch_live_matches = fetch_live_matches
@@ -62,6 +63,7 @@ class HalfTimeRunner:
         self.notifier = notifier
         self.predictor = predictor
         self.delivery_store = delivery_store or InMemoryDeliveryStore()
+        self.archive_store = archive_store
         self.optional_timeout = optional_timeout
 
     async def _optional(self, resource: str, match: dict[str, Any]) -> Any:
@@ -109,6 +111,11 @@ class HalfTimeRunner:
                     "data_coverage": context.data_coverage,
                     "missing_optional_fields": list(context.missing_optional_fields),
                 }
+            if self.archive_store is not None:
+                try:
+                    await self.archive_store.record(match, context, analysis)
+                except Exception:
+                    logging.getLogger(__name__).exception('Archivage HT impossible pour %s', match_id)
             message = await self.notifier.send_half_time(match, analysis)
             message_id = str(message.get("message_id")) if message.get("message_id") is not None else None
             await self.delivery_store.complete(match_id, key, message_id)
