@@ -60,3 +60,21 @@ ces commits. Le démarrage en production exige:
 
 Ne jamais placer les secrets dans le dépôt public ni les transmettre dans
 une conversation.
+
+## Diagnostic des cycles
+Chaque cycle écrit maintenant des journaux avec:
+- le nombre de fixtures reçues et de candidats explicitement à la mi-temps;
+- l'horodatage UTC du cycle;
+- le décompte des résultats: `sent`, `duplicate`, `failed` ou `skipped`;
+- le détail des traitements échoués ou ignorés.
+
+Interprétation opérationnelle:
+- `fixtures=0`: le flux principal ne renvoie aucune rencontre; vérifier la clé,
+  le fournisseur et la réponse API.
+- `fixtures>0 halftime_candidates=0`: aucune rencontre n'est explicitement
+  marquée HT au moment du contrôle; cela ne prouve pas qu'aucune rencontre
+  n'est réellement à la pause.
+- `sent`: alerte Telegram envoyée; cela ne signifie pas qu'une prédiction
+  probabiliste validée existe.
+- `duplicate`: alerte déjà traitée pour ce match/version.
+- `failed`: traitement à examiner; le verrou est libéré pour permettre une reprise.
