@@ -11,6 +11,7 @@ import logging
 from fpi.config import settings
 from fpi.data.notification_store import PostgresDeliveryStore
 from fpi.data.halftime_archive import PostgresHalfTimeArchive
+from fpi.data.provider_quota import PostgresDailyQuotaGuard, QuotaGuardedProvider
 from fpi.ingestion.providers import ApiFootballProvider
 from fpi.live.runner import HalfTimeRunner
 from fpi.live.result_verifier import HalfTimeResultVerifier
@@ -24,7 +25,9 @@ async def build_runner() -> HalfTimeRunner:
         raise RuntimeError("Configurer DATABASE_URL et appliquer la migration outbox")
     if not settings.api_football_key:
         raise RuntimeError("Configurer API_FOOTBALL_KEY")
-    provider = ApiFootballProvider(api_key=settings.api_football_key)
+    raw_provider = ApiFootballProvider(api_key=settings.api_football_key)
+    quota_guard = PostgresDailyQuotaGuard(settings.database_url, daily_limit=90)
+    provider = QuotaGuardedProvider(raw_provider, quota_guard)
     notifier = TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id)
     delivery_store = PostgresDeliveryStore(settings.database_url)
 
@@ -65,8 +68,8 @@ async def main() -> None:
     )
     runner = await build_runner()
     verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=1)
-    logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 900s (free-tier quota guard)")
-    await asyncio.gather(runner.run_forever(interval_seconds=max(900, settings.fpi_live_poll_seconds)), verifier.run_forever(interval_seconds=max(43200, settings.fpi_result_check_interval_seconds)))
+    logging.getLogger("fpi.live").info("FPI halftime monitor started; persistent API-Football budget=90 requests/day; polling >=1200s")
+    await asyncio.gather(runner.run_forever(interval_seconds=max(1200, settings.fpi_live_poll_seconds)), verifier.run_forever(interval_seconds=max(43200, settings.fpi_result_check_interval_seconds)))
 
 
 if __name__ == "__main__":
