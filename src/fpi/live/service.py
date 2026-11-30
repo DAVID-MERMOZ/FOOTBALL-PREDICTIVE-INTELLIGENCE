@@ -27,6 +27,8 @@ async def build_runner() -> HalfTimeRunner:
         raise RuntimeError("Configurer API_FOOTBALL_KEY")
     raw_provider = ApiFootballProvider(api_key=settings.api_football_key)
     quota_guard = PostgresDailyQuotaGuard(settings.database_url, daily_limit=90)
+    # Échoue immédiatement avec la liste des migrations manquantes.
+    await quota_guard.check_ready()
     provider = QuotaGuardedProvider(raw_provider, quota_guard)
     notifier = TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id)
     delivery_store = PostgresDeliveryStore(settings.database_url)
