@@ -57,7 +57,7 @@ Le code du service est présent, mais aucun service permanent n'est activé par
 ces commits. Le démarrage en production exige:
 - les secrets serveur `API_FOOTBALL_KEY`, `TELEGRAM_BOT_TOKEN`,
   `TELEGRAM_CHAT_ID` et `DATABASE_URL`;
-- l'application des migrations FPI dans le projet Supabase FPI indépendant, notamment la table `provider_daily_request_usage`;
+- l'application, dans l'ordre, des migrations FPI du projet Supabase indépendant. Au démarrage, le précontrôle vérifie les tables `provider_daily_request_usage`, `notification_deliveries` et `halftime_prediction_archive` et arrête le service avec la liste des tables manquantes;
 - un hébergement avec processus permanent et journaux accessibles.
 
 Ne jamais placer les secrets dans le dépôt public ni les transmettre dans
