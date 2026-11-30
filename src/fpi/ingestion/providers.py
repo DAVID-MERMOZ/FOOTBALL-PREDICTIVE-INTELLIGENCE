@@ -215,7 +215,7 @@ class ApiFootballProvider(JsonApiProvider):
         if resource in {"fixtures", "results"} and "fixture" in query:
             query["id"] = query.pop("fixture")
         if resource == "results":
-            query.setdefault("status", "FT")
+            query.setdefault("status", "FT-AET-PEN")
         match_canonical_id = query.pop("match_canonical_id", None)
         payload = await self.request(routes[resource], query)
         if payload.get("errors"):
