@@ -94,7 +94,21 @@ class HalfTimeRunner:
                 lineups=optional.get("lineups"),
                 absences=optional.get("absences"),
             )
-            analysis = run_half_time_prediction(context, self.predictor)
+            try:
+                analysis = run_half_time_prediction(context, self.predictor)
+            except Exception as prediction_error:
+                # Une panne du moteur ne doit pas supprimer l'alerte HT factuelle.
+                logging.getLogger(__name__).exception(
+                    "Moteur prédictif indisponible pour %s", match_id
+                )
+                analysis = {
+                    "status": "prediction_error",
+                    "prediction": None,
+                    "probabilities": None,
+                    "reason": str(prediction_error)[:300],
+                    "data_coverage": context.data_coverage,
+                    "missing_optional_fields": list(context.missing_optional_fields),
+                }
             message = await self.notifier.send_half_time(match, analysis)
             message_id = str(message.get("message_id")) if message.get("message_id") is not None else None
             await self.delivery_store.complete(match_id, key, message_id)
