@@ -126,7 +126,7 @@ def evaluate_probabilities(records: Iterable[Mapping[str, Any]]) -> dict[str, An
 
 def model_activation_gate(
     *, verified_history_count: int, evaluation: Mapping[str, Any] | None,
-    approved: bool,
+    approved: bool, independent_holdout_passed: bool = False,
 ) -> dict[str, Any]:
     """Le seuil d'historique ne suffit jamais à lui seul."""
     reasons = []
@@ -134,6 +134,8 @@ def model_activation_gate(
         reasons.append("fewer_than_100_verified_matches")
     if not evaluation or evaluation.get("sample_size", 0) < 20:
         reasons.append("independent_holdout_missing_or_too_small")
+    if not independent_holdout_passed:
+        reasons.append("independent_holdout_not_passed")
     if not approved:
         reasons.append("explicit_human_approval_missing")
     return {"enabled": not reasons, "reasons": reasons}
