@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
+      PYTHONPATH: src
       FPI_RUN_MODE: results-once
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
