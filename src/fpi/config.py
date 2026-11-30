@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     system_provider: str = ""
     system_api_url: str = ""
     system_api_key: str = ""
+    api_football_key: str = ""
+    football_data_token: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
