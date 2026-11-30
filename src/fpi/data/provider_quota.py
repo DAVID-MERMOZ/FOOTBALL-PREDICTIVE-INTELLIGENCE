@@ -20,6 +20,34 @@ class PostgresDailyQuotaGuard:
         self.provider = provider
         self.daily_limit = daily_limit
 
+    def _check_ready_sync(self) -> None:
+        import psycopg
+        required = {
+            "provider_daily_request_usage",
+            "notification_deliveries",
+            "halftime_prediction_archive",
+        }
+        with psycopg.connect(self.database_url) as conn:
+            rows = conn.execute(
+                """
+                select table_name
+                from information_schema.tables
+                where table_schema = 'public'
+                  and table_name = any(%s)
+                """,
+                (list(required),),
+            ).fetchall()
+        present = {row[0] for row in rows}
+        missing = sorted(required - present)
+        if missing:
+            raise RuntimeError(
+                "Migrations Supabase FPI manquantes: " + ", ".join(missing)
+            )
+
+    async def check_ready(self) -> None:
+        """Vérifie au démarrage que les tables runtime sont installées."""
+        await asyncio.to_thread(self._check_ready_sync)
+
     def _reserve_sync(self) -> bool:
         import psycopg
         day = datetime.now(timezone.utc).date()
