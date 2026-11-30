@@ -91,24 +91,51 @@ def _api_football_normalize(
             out.append(item)
         elif resource == "absences":
             player, team, fixture = row.get("player") or {}, row.get("team") or {}, row.get("fixture") or {}
-            out.append({
-                "player_source_id": player.get("id"), "player": player.get("name"),
-                "team": team.get("name"), "fixture_source_id": fixture.get("id"),
+            player_id = player.get("id")
+            item = {
+                "canonical_id": (
+                    f"api-football|{match_canonical_id}|player:{player_id}"
+                    if match_canonical_id and player_id is not None else None
+                ),
+                "identity_scope": "api-football",
+                "match_canonical_id": match_canonical_id,
+                "provider_player_key": (
+                    f"api-football|{player_id}" if player_id is not None else None
+                ),
+                "player_source_id": player_id, "player": player.get("name"),
+                "player_photo": player.get("photo"),
+                "team_source_id": team.get("id"), "team": team.get("name"),
+                "fixture_source_id": fixture.get("id"),
                 "type": row.get("type"), "reason": row.get("reason"),
                 "date": fixture.get("date"),
-            })
+            }
+            out.append(item)
         elif resource == "events":
+            fixture_ref = row.get("fixture") or {}
             out.append({
-                "source_id": row.get("id"), "elapsed": (row.get("time") or {}).get("elapsed"),
+                "match_canonical_id": match_canonical_id,
+                "fixture_source_id": fixture_ref.get("id"),
+                "source_id": row.get("id"),
+                "elapsed": (row.get("time") or {}).get("elapsed"),
+                "extra": (row.get("time") or {}).get("extra"),
+                "team_source_id": (row.get("team") or {}).get("id"),
                 "team": (row.get("team") or {}).get("name"),
+                "player_source_id": (row.get("player") or {}).get("id"),
                 "player": (row.get("player") or {}).get("name"),
                 "type": row.get("type"), "detail": row.get("detail"),
+                "comments": row.get("comments"),
             })
         elif resource == "statistics":
-            out.append({
-                "team": (row.get("team") or {}).get("name"),
+            team = row.get("team") or {}
+            team_name = team.get("name")
+            item = {
+                "match_canonical_id": match_canonical_id,
+                "team_source_id": team.get("id"), "team": team_name,
                 "statistics": row.get("statistics") or [],
-            })
+            }
+            if match_canonical_id and team_name:
+                item["canonical_id"] = f"{match_canonical_id}|{_slug(team_name)}"
+            out.append(item)
         elif resource == "squads":
             team = row.get("team") or {}
             for player in row.get("players") or []:
