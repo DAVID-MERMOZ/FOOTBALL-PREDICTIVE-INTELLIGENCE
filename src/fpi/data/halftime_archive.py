@@ -30,7 +30,7 @@ class PostgresHalfTimeArchive:
         observed_at = _timestamp(context.observed_at)
         if observed_at is None:
             raise ValueError("observed_at requis")
-        kickoff_at = _timestamp(match.get("kickoff_at") or match.get("date"))
+        kickoff_at = _timestamp(match.get("kickoff_at") or match.get("kickoff") or match.get("date"))
         snapshot = {
             "match_id": context.match_id,
             "home_team": context.home_team,
