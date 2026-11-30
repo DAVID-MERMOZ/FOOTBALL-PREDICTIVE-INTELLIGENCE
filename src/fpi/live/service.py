@@ -20,7 +20,9 @@ async def build_runner() -> HalfTimeRunner:
         raise RuntimeError("Configurer TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID")
     if not settings.database_url:
         raise RuntimeError("Configurer DATABASE_URL et appliquer la migration outbox")
-    provider = ApiFootballProvider()
+    if not settings.api_football_key:
+        raise RuntimeError("Configurer API_FOOTBALL_KEY")
+    provider = ApiFootballProvider(api_key=settings.api_football_key)
     notifier = TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id)
     delivery_store = PostgresDeliveryStore(settings.database_url)
 
