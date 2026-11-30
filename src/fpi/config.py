@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     system_api_url: str = ""
     system_api_key: str = ""
     api_football_key: str = ""
+    fpi_live_poll_seconds: int = 900
+    fpi_result_check_interval_seconds: int = 43200
     football_data_token: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
