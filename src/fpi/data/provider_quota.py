@@ -23,25 +23,43 @@ class PostgresDailyQuotaGuard:
     def _check_ready_sync(self) -> None:
         import psycopg
         required = {
-            "provider_daily_request_usage",
-            "notification_deliveries",
-            "halftime_prediction_archive",
+            "provider_daily_request_usage": {
+                "provider", "usage_date", "request_count", "daily_limit",
+            },
+            "notification_deliveries": {
+                "match_key", "notification_key", "status", "attempt_count",
+                "claimed_at", "sent_at", "telegram_message_id", "last_error",
+            },
+            "halftime_prediction_archive": {
+                "match_key", "source_fixture_id", "kickoff_at", "observed_at",
+                "predicted_at", "prediction_type", "status",
+                "prediction_archived_before_final", "final_home_score",
+                "final_away_score", "result_verified", "result_checked_at",
+                "analysis_snapshot", "context_snapshot",
+            },
         }
         with psycopg.connect(self.database_url) as conn:
             rows = conn.execute(
                 """
-                select table_name
-                from information_schema.tables
+                select table_name, column_name
+                from information_schema.columns
                 where table_schema = 'public'
                   and table_name = any(%s)
                 """,
                 (list(required),),
             ).fetchall()
-        present = {row[0] for row in rows}
-        missing = sorted(required - present)
+        present: dict[str, set[str]] = {}
+        for table_name, column_name in rows:
+            present.setdefault(table_name, set()).add(column_name)
+        missing = [
+            f"{table}.{column}"
+            for table, columns in required.items()
+            for column in sorted(columns - present.get(table, set()))
+        ]
         if missing:
             raise RuntimeError(
-                "Migrations Supabase FPI manquantes: " + ", ".join(missing)
+                "Schéma Supabase FPI incomplet (migrations manquantes): "
+                + ", ".join(missing)
             )
 
     async def check_ready(self) -> None:
