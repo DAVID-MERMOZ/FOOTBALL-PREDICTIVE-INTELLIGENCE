@@ -70,6 +70,24 @@ Vérifier aussi dans Supabase **Security Advisor** qu'aucune table exposée n'es
 - N'activer les notifications Telegram qu'après validation des prédictions et du canal.
 - Ne renseigner aucun fournisseur tant que ses conditions d'utilisation, quotas, couverture des compétitions, historique, compositions et blessures ne sont pas vérifiés.
 
+## Alternative sans serveur permanent : GitHub Actions planifié
+
+Le dépôt inclut deux workflows ponctuels :
+- `.github/workflows/fpi-live-monitor.yml` : une vérification live toutes les 20 minutes ;
+- `.github/workflows/fpi-result-verifier.yml` : vérification des résultats deux fois par jour.
+
+Ils utilisent le même code, la même base PostgreSQL et le même compteur de quota persistant que le service Docker. Chaque exécution démarre, effectue un cycle, puis s'arrête : aucun processus n'a besoin de rester allumé. Cela peut éviter un hébergeur permanent payant, mais ce n'est pas une garantie de surveillance en temps réel : GitHub peut retarder les tâches planifiées, et les workflows planifiés d'un dépôt public peuvent être désactivés après 60 jours sans activité du dépôt. Les workflows doivent aussi être autorisés dans l'onglet Actions.
+
+Avant utilisation, ajouter ces quatre secrets dans **Settings → Secrets and variables → Actions** du dépôt :
+- `DATABASE_URL`
+- `API_FOOTBALL_KEY`
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+
+Ne jamais mettre ces valeurs dans les fichiers du dépôt. Appliquer d'abord les huit migrations Supabase et vérifier que le précontrôle de schéma réussit. Ensuite, lancer manuellement chaque workflow avec **Actions → Run workflow** pour tester. Le premier cycle réussi doit apparaître dans les journaux ; une alerte Telegram ne peut être confirmée qu'avec un match réellement à la mi-temps.
+
+Le quota configuré est de 90 appels/jour : la cadence planifiée vise environ 72 appels live/jour, plus deux vérifications de résultats. Les retards, relances manuelles et autres consommateurs de la même clé peuvent atteindre le plafond ; le compteur en base bloque alors les appels supplémentaires. Les statistiques, événements, compositions et absences restent désactivés dans ce mode pour préserver le quota.
+
 ## Déploiement conteneurisé
 
 Le dépôt fournit un `Dockerfile` pour exécuter le surveillant mi-temps comme processus serveur :
