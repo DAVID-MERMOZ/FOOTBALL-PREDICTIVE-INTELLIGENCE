@@ -1,26 +1,26 @@
 # FPI — Stratégie multi-fournisseurs sans abonnement
 
-## Sources candidates (activation facultative)
-- API-Football : couverture fonctionnelle large, quota gratuit publié de 100 requêtes/jour.
-- football-data.org : compétitions gratuites ciblées, scores différés et 10 appels/minute selon son offre Free.
-- Sportmonks : offre gratuite limitée à la Danish Superliga et à la Scottish Premiership.
-- StatsBomb Open Data : archives de recherche pour certaines compétitions/matches, pas un flux universel ni temps réel.
+## Sources et rôle
+- **API-Football** : adaptateur initial pour fixtures, résultats, compositions, remplaçants, blessures/indisponibilités, événements et statistiques. Les données varient selon la couverture de chaque compétition; vérifier `leagues.coverage` avant de compter sur une donnée.
+- **football-data.org** : adaptateur initial pour calendrier et résultats dans les compétitions autorisées par le plan. Il ne remplace pas une source de compositions ou blessures.
+- **StatsBomb Open Data** : accès à des archives historiques ciblées pour événements et compositions, pas un flux live ni une couverture universelle.
+- **Sportmonks** : source complémentaire candidate. Pas encore d'adaptateur FPI; son offre gratuite et la couverture des compétitions doivent être confirmées dans son Coverage Finder avant développement.
 
-Les limites et compétitions doivent être revérifiées avant chaque déploiement : elles peuvent changer.
+## Normalisation commune
+Les fournisseurs API-Football et football-data.org sont convertis vers des champs communs pour les rencontres : `canonical_id`, `source_id`, équipes, date UTC, compétition, statut et score. Les identifiants numériques des fournisseurs restent des `source_id` et ne sont jamais considérés comme équivalents entre API.
 
-## Architecture
-Chaque adaptateur doit produire un contrat commun `{"items": [ ... ]}`. La réponse brute doit être conservée séparément avec fournisseur, horodatage UTC, identifiant source et empreinte SHA-256. Ne jamais supposer que deux identifiants de fournisseurs désignent le même match ou joueur sans table de correspondance vérifiée.
+La clé de rencontre canonique actuelle est formée des noms normalisés des deux équipes et de l'heure UTC à la minute. Elle ne rapproche pas les rencontres si les noms ou horaires divergent; ces cas doivent rester séparés jusqu'à validation d'un mapping explicite.
 
-L'agrégateur:
-- interroge les fournisseurs disponibles en parallèle;
-- isole les pannes et délais d'attente;
-- fusionne uniquement sur une identité stable;
-- conserve la provenance de chaque observation;
-- signale les divergences champ par champ;
-- ne choisit pas automatiquement une valeur conflictuelle.
+Compositions, absences, événements et statistiques gardent leur structure métier et leur identifiant de source. Leur rattachement à une rencontre exige un mapping vérifié du match; pas de rapprochement par simple identifiant numérique fournisseur.
 
-## Important
-Les adaptateurs API-Football et football-data.org sont des points de départ réseau, mais leurs réponses ne sont pas encore traduites en objets canoniques complets. L'agrégateur attend des objets normalisés et ne doit pas être branché sur le moteur prédictif avant la normalisation et les tests de couverture. StatsBomb Open Data est une archive ciblée. Aucune collecte réelle n'est active tant que des clés gratuites ne sont pas fournies et qu'un stockage n'est pas déployé.
+## Agrégation et qualité
+- Interroge les fournisseurs configurés en parallèle et isole les erreurs/timeouts.
+- Conserve la provenance par observation.
+- Signale les désaccords champ par champ et ne choisit pas arbitrairement une valeur conflictuelle.
+- L'indice de qualité est un indicateur technique de corroboration, pas une probabilité que l'information soit vraie ni une mesure de performance prédictive.
+- Les sources qui republient le même fournisseur sous-jacent ne sont pas indépendantes.
 
-## Activation locale
-Copier les noms de variables depuis `.env.example` dans un gestionnaire de secrets ou environnement local. Ne jamais committer de vraies clés.
+## Limites et activation
+Les adaptateurs ne sont pas encore un service de collecte actif. Les clés API doivent être obtenues gratuitement par l'utilisateur, configurées dans des secrets d'environnement et jamais commitées. Le stockage brut permanent et le déploiement Supabase FPI restent à connecter. Aucune donnée réelle n'a encore été collectée ni évaluée.
+
+Les quotas, tarifs et couvertures changent : vérifier les pages officielles avant activation. API-Football documente les endpoints fixtures, lineups, injuries, events et statistics; la disponibilité réelle varie par compétition et saison.
