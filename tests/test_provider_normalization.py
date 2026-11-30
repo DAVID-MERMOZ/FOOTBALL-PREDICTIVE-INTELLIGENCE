@@ -58,3 +58,41 @@ def test_lineup_without_resolved_match_identity_is_not_cross_source_mergeable():
     item = _api_football_normalize("lineups", rows)[0]
     assert "canonical_id" not in item
     assert item["starting_xi"][0]["player"] == "Player One"
+
+
+def test_absences_keep_player_and_fixture_identity_provider_scoped():
+    rows = [{
+        "player": {"id": 88, "name": "Player X", "photo": "photo"},
+        "team": {"id": 9, "name": "Team A"},
+        "fixture": {"id": 123, "date": "2026-11-30T18:00:00Z"},
+        "type": "Missing Fixture", "reason": "Injury",
+    }]
+    item = _api_football_normalize(
+        "absences", rows, "team-a|team-b|2026-11-30T18:00+00:00"
+    )[0]
+    assert item["player"] == "Player X"
+    assert item["provider_player_key"] == "api-football|88"
+    assert item["identity_scope"] == "api-football"
+    assert item["match_canonical_id"] == "team-a|team-b|2026-11-30T18:00+00:00"
+    assert item["canonical_id"].endswith("player:88")
+
+
+def test_absence_without_match_mapping_is_not_assigned_canonical_identity():
+    rows = [{
+        "player": {"id": 88, "name": "Player X"},
+        "team": {"id": 9, "name": "Team A"},
+        "fixture": {"id": 123, "date": "2026-11-30T18:00:00Z"},
+        "type": "Missing Fixture", "reason": "Injury",
+    }]
+    item = _api_football_normalize("absences", rows)[0]
+    assert item["canonical_id"] is None
+    assert item["provider_player_key"] == "api-football|88"
+
+
+def test_statistics_are_linked_to_match_and_team_only_with_match_key():
+    rows = [{"team": {"id": 9, "name": "Team A"}, "statistics": [{"type": "Shots", "value": 10}]}]
+    item = _api_football_normalize(
+        "statistics", rows, "team-a|team-b|2026-11-30T18:00+00:00"
+    )[0]
+    assert item["canonical_id"].endswith("|team-a")
+    assert item["statistics"][0]["value"] == 10
