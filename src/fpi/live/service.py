@@ -10,6 +10,7 @@ import logging
 
 from fpi.config import settings
 from fpi.data.notification_store import PostgresDeliveryStore
+from fpi.data.halftime_archive import PostgresHalfTimeArchive
 from fpi.ingestion.providers import ApiFootballProvider
 from fpi.live.runner import HalfTimeRunner
 from fpi.notifications.telegram import TelegramNotifier
@@ -46,6 +47,7 @@ async def build_runner() -> HalfTimeRunner:
         fetch_optional_data=fetch_optional_data,
         notifier=notifier,
         delivery_store=delivery_store,
+        archive_store=PostgresHalfTimeArchive(settings.database_url),
         optional_timeout=8.0,
     )
 
