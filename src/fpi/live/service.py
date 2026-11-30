@@ -50,6 +50,9 @@ async def build_runner() -> HalfTimeRunner:
         delivery_store=delivery_store,
         archive_store=PostgresHalfTimeArchive(settings.database_url),
         optional_timeout=8.0,
+        # API-Football gratuit: préserver le quota pour la détection live.
+        # Les enrichissements seront activés avec un quota/provider supplémentaire.
+        optional_resources=(),
     )
     runner.result_provider = provider
     return runner
@@ -61,9 +64,9 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     runner = await build_runner()
-    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=2)
-    logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 60s")
-    await asyncio.gather(runner.run_forever(interval_seconds=60), verifier.run_forever(interval_seconds=21600))
+    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=1)
+    logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 900s (free-tier quota guard)")
+    await asyncio.gather(runner.run_forever(interval_seconds=900), verifier.run_forever(interval_seconds=43200))
 
 
 if __name__ == "__main__":
