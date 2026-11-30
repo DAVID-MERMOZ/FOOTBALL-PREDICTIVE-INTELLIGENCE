@@ -1,0 +1,2 @@
+alter table public.halftime_prediction_archive add column if not exists source_fixture_id text;
+create index if not exists halftime_archive_source_fixture_idx on public.halftime_prediction_archive(source_fixture_id) where result_verified=false and source_fixture_id is not null;
