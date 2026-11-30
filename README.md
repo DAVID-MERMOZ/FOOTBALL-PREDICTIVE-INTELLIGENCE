@@ -2,8 +2,8 @@
 
 Projet indépendant de collecte, d'analyse et de prédiction du football.
 
-## État initial
-Cette première installation dépose uniquement le socle documentaire. Les fournisseurs de données, moteurs prédictifs, notifications et automatisations ne sont pas encore connectés.
+## État du projet
+Le dépôt contient les collecteurs multi-sources, les fondations de l'analyse pré-match, le module de détection HT, l'envoi Telegram, l'archivage et la vérification des résultats, ainsi que les contrôles de validation statistique et de quota API. La CI GitHub jusqu'au run 95 est réussie.\n\nLe service de production n'est toutefois pas encore activé : les migrations restent à appliquer au Supabase FPI, les secrets doivent être configurés sur un hébergement permanent et un test réel de bout en bout reste nécessaire. Aucun pronostic probabiliste validé n'est actuellement annoncé.
 
 ## Principes
 - Séparation stricte du projet BPI Basketball.
@@ -18,10 +18,9 @@ Consulter [la procédure de mise en service contrôlée](docs/DEPLOYMENT_FPI.md)
 ## Sécurité
 Ne jamais publier de secrets, clés API, identifiants Supabase ou jetons Telegram. Utiliser des variables d'environnement et garder `.env` hors Git.
 
-## Étapes
-1. Installer et tester le squelette.
-2. Valider le schéma de données et la sécurité RLS.
-3. Choisir les fournisseurs de données football et de cotes.
-4. Implémenter les collecteurs et contrôles qualité.
-5. Construire et évaluer le moteur pré-match.
-6. Construire ensuite le module live/mi-temps.
+## Prochaines étapes opérationnelles
+1. Appliquer toutes les migrations dans le projet Supabase FPI indépendant.
+2. Configurer les secrets API-Football, Telegram et PostgreSQL sur l'hébergement.
+3. Déployer `python -m fpi.live.service` comme processus permanent.
+4. Vérifier une détection HT et une notification Telegram réelles.
+5. Compléter les données pré-match et les fournisseurs complémentaires, puis évaluer le modèle avant toute activation.
