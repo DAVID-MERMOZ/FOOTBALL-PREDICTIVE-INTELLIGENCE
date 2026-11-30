@@ -4,7 +4,7 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 
 ## État réel
 - Le dépôt GitHub et le workflow CI existent.
-- Les exécutions CI contrôlées jusqu'au run 95 sont réussies.
+- Les exécutions CI contrôlées jusqu'au run 102 sont réussies ; le run 103, qui ajoute la construction Docker, est en attente de validation.
 - Le service mi-temps, l'archivage, la vérification des résultats et la protection de quota sont implémentés dans le dépôt.
 - Les migrations SQL sont versionnées, mais ne sont PAS encore appliquées à une base Supabase.
 - Aucune clé API/Telegram ni connexion de production n'a été configurée ; aucune collecte réelle ni notification n'est confirmée.
@@ -79,7 +79,7 @@ Le dépôt fournit un `Dockerfile` pour exécuter le surveillant mi-temps comme 
 Le conteneur ne contient aucune clé. Il ne rend pas, à lui seul, le service actif : il faut un hébergeur qui maintient les processus de fond éveillés. Un hébergement gratuit qui met le conteneur en veille n'est pas adapté à la surveillance des mi-temps.
 
 ## Critères de sortie de cette étape
-La base n'est considérée prête que lorsque les trois migrations ont été appliquées sans erreur, les contrôles SQL sont conformes, le Security Advisor est vérifié et les secrets sont configurés côté serveur. Cela ne signifie pas que le moteur prédictif ou la collecte sont opérationnels.
+La base n'est considérée prête que lorsque les huit migrations ont été appliquées sans erreur, les contrôles SQL sont conformes, le Security Advisor est vérifié et les secrets sont configurés côté serveur. Cela ne signifie pas que le moteur prédictif ou la collecte sont opérationnels.
 
 ## Étape suivante après mise en service de la base
 Déployer le processus permanent `python -m fpi.live.service` avec journaux accessibles. La cadence est au minimum 20 minutes, le contrôle des résultats toutes les 12 heures et le quota API-Football est plafonné à 90 appels/jour dans la base. Tester d'abord avec des secrets valides et un match réel en période HT ; ne pas annoncer le service comme actif avant réception d'une alerte vérifiée.
