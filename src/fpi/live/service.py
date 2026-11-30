@@ -1,0 +1,62 @@
+"""Point d'entrée serveur du surveillant mi-temps FPI.
+
+Lancement: python -m fpi.live.service
+Secrets requis dans l'environnement du serveur, jamais dans Git.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from fpi.config import settings
+from fpi.data.notification_store import PostgresDeliveryStore
+from fpi.ingestion.providers import ApiFootballProvider
+from fpi.live.runner import HalfTimeRunner
+from fpi.notifications.telegram import TelegramNotifier
+
+
+async def build_runner() -> HalfTimeRunner:
+    if not settings.telegram_bot_token or not settings.telegram_chat_id:
+        raise RuntimeError("Configurer TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID")
+    if not settings.database_url:
+        raise RuntimeError("Configurer DATABASE_URL et appliquer la migration outbox")
+    provider = ApiFootballProvider()
+    notifier = TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id)
+    delivery_store = PostgresDeliveryStore(settings.database_url)
+
+    async def fetch_live_matches():
+        response = await provider.fetch("fixtures", live="all")
+        return response.get("items", [])
+
+    async def fetch_optional_data(resource, match):
+        source_id = match.get("source_id")
+        if source_id is None:
+            return None
+        response = await provider.fetch(
+            resource,
+            match_id=source_id,
+            match_canonical_id=match.get("canonical_id"),
+        )
+        return response.get("items") or None
+
+    return HalfTimeRunner(
+        fetch_live_matches=fetch_live_matches,
+        fetch_optional_data=fetch_optional_data,
+        notifier=notifier,
+        delivery_store=delivery_store,
+        optional_timeout=8.0,
+    )
+
+
+async def main() -> None:
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    runner = await build_runner()
+    logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 60s")
+    await runner.run_forever(interval_seconds=60)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
