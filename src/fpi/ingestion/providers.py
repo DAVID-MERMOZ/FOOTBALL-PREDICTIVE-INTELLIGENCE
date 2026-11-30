@@ -214,8 +214,8 @@ class ApiFootballProvider(JsonApiProvider):
             query["fixture"] = query.pop("match_id")
         if resource in {"fixtures", "results"} and "fixture" in query:
             query["id"] = query.pop("fixture")
-        if resource == "results":
-            query.setdefault("status", "FT-AET-PEN")
+        # Le vérificateur filtre lui-même FT/AET/PEN après normalisation.
+        # Ne pas imposer un filtre status composite qui peut varier selon l’API.
         match_canonical_id = query.pop("match_canonical_id", None)
         payload = await self.request(routes[resource], query)
         if payload.get("errors"):
