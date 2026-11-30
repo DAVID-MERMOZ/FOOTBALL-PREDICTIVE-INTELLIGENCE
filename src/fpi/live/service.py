@@ -61,9 +61,9 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     runner = await build_runner()
-    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=10)
+    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=2)
     logging.getLogger("fpi.live").info("FPI halftime monitor started; polling every 60s")
-    await asyncio.gather(runner.run_forever(interval_seconds=60), verifier.run_forever(interval_seconds=1800))
+    await asyncio.gather(runner.run_forever(interval_seconds=60), verifier.run_forever(interval_seconds=21600))
 
 
 if __name__ == "__main__":
