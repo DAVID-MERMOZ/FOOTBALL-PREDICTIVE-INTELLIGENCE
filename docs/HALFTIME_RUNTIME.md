@@ -18,19 +18,21 @@ Telegram et PostgreSQL/Supabase.
 
 ## Quota API et compromis de surveillance
 Le plan gratuit API-Football est limité en requêtes quotidiennes. Le service
-est donc configuré par défaut à un appel de liste live toutes les 15 minutes
-(au plus 96 appels/jour), plus une vérification de résultat toutes les 12 h
-(au plus 2 appels/jour, un match par cycle). Cela approche 98 appels/jour
-avant les éventuelles reprises ou erreurs: ce n'est pas une garantie de
-respect du quota en cas de redémarrages.
-Une cadence de 15 minutes peut manquer certains passages HT selon le moment
-où le fournisseur met à jour le statut. Une surveillance réellement fréquente
-et des enrichissements complets nécessitent un fournisseur gratuit avec un
-quota adapté, ou un quota supérieur. Ne pas réduire l'intervalle sans vérifier
-le budget de requêtes disponible.
+est donc configuré par défaut à un appel de liste live toutes les 20 minutes (au plus 72 appels/jour), plus
+une vérification de résultat toutes les 12 h (au plus 2 appels/jour, un match
+par cycle). Un compteur PostgreSQL atomique limite tous les appels de ce
+service à 90 par jour UTC et conserve le décompte après redémarrage. Les 10
+requêtes restantes constituent une marge de sécurité; les autres processus
+utilisant la même clé API ne sont toutefois pas comptabilisés.
+La garde bloque l'appel réseau dès que le budget interne est atteint. Une
+cadence de 20 minutes peut manquer certains passages HT selon le moment où le
+fournisseur met à jour le statut. Une surveillance plus fréquente et des
+enrichissements complets nécessitent un fournisseur supplémentaire réellement
+compatible avec les besoins live ou un quota supérieur. Ne pas réduire
+l'intervalle sans revoir le budget.
 
 Variables configurables:
-- `FPI_LIVE_POLL_SECONDS` (minimum effectif: 900 secondes)
+- `FPI_LIVE_POLL_SECONDS` (minimum effectif: 1 200 secondes)
 - `FPI_RESULT_CHECK_INTERVAL_SECONDS` (minimum effectif: 43 200 secondes)
 
 ## Déduplication
@@ -55,7 +57,7 @@ Le code du service est présent, mais aucun service permanent n'est activé par
 ces commits. Le démarrage en production exige:
 - les secrets serveur `API_FOOTBALL_KEY`, `TELEGRAM_BOT_TOKEN`,
   `TELEGRAM_CHAT_ID` et `DATABASE_URL`;
-- l'application des migrations FPI dans le projet Supabase FPI indépendant;
+- l'application des migrations FPI dans le projet Supabase FPI indépendant, notamment la table `provider_daily_request_usage`;
 - un hébergement avec processus permanent et journaux accessibles.
 
 Ne jamais placer les secrets dans le dépôt public ni les transmettre dans
