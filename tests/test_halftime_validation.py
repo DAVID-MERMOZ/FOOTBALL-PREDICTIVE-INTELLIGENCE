@@ -18,7 +18,7 @@ def rows(n=100):
             "status": "finished", "verified": True,
             "kickoff_at": kickoff.isoformat(), "observed_at": ht.isoformat(),
             "predicted_at": (ht + timedelta(seconds=10)).isoformat(),
-            "finished_at": end.isoformat(), "prediction_archived_before_final": True,
+            "result_verified_at": end.isoformat(), "prediction_archived_before_final": True,
             "final_home_score": 2 if i % 2 == 0 else 0,
             "final_away_score": 0 if i % 2 == 0 else 1,
             "probabilities": {"home": 0.5, "draw": 0.2, "away": 0.3},
@@ -36,7 +36,7 @@ def test_ht_archive_chronological_split():
 
 def test_rejects_prediction_after_final_or_unverified():
     data = rows(3)
-    data[0]["predicted_at"] = data[0]["finished_at"]
+    data[0]["predicted_at"] = data[0]["result_verified_at"]
     data[1]["verified"] = False
     assert len(eligible_halftime_records(data)) == 1
 
