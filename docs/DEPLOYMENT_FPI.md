@@ -68,6 +68,16 @@ Vérifier aussi dans Supabase **Security Advisor** qu'aucune table exposée n'es
 - N'activer les notifications Telegram qu'après validation des prédictions et du canal.
 - Ne renseigner aucun fournisseur tant que ses conditions d'utilisation, quotas, couverture des compétitions, historique, compositions et blessures ne sont pas vérifiés.
 
+## Déploiement conteneurisé
+
+Le dépôt fournit un `Dockerfile` pour exécuter le surveillant mi-temps comme processus serveur :
+- construire l'image depuis la racine du dépôt ;
+- définir les variables secrètes `DATABASE_URL`, `API_FOOTBALL_KEY`, `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID` dans le gestionnaire de secrets de l'hébergeur ;
+- lancer le conteneur sans commande de remplacement (commande par défaut : `python -m fpi.live.service`) ;
+- activer le redémarrage automatique en cas d'arrêt et conserver les journaux.
+
+Le conteneur ne contient aucune clé. Il ne rend pas, à lui seul, le service actif : il faut un hébergeur qui maintient les processus de fond éveillés. Un hébergement gratuit qui met le conteneur en veille n'est pas adapté à la surveillance des mi-temps.
+
 ## Critères de sortie de cette étape
 La base n'est considérée prête que lorsque les trois migrations ont été appliquées sans erreur, les contrôles SQL sont conformes, le Security Advisor est vérifié et les secrets sont configurés côté serveur. Cela ne signifie pas que le moteur prédictif ou la collecte sont opérationnels.
 
