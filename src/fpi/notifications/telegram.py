@@ -14,12 +14,17 @@ def render_half_time_message(match: dict[str, Any], analysis: dict[str, Any]) ->
     home_score, away_score = match.get("home_score"), match.get("away_score")
     if home_score is None or away_score is None:
         raise ValueError("Le score HT est indispensable à la notification")
-    lines = [
-        "⚽ <b>FPI — ANALYSE MI-TEMPS</b>",
-        f"<b>{home} {home_score} - {away_score} {away}</b>",
-    ]
     status = analysis.get("status", "analysis_unavailable")
     prediction = analysis.get("prediction")
+    title = (
+        "⚽ <b>FPI — PRONOSTIC MI-TEMPS</b>"
+        if prediction is not None
+        else "⚠️ <b>FPI — ALERTE FACTUELLE : SANS PRONOSTIC</b>"
+    )
+    lines = [
+        title,
+        f"<b>{home} {home_score} - {away_score} {away}</b>",
+    ]
     if prediction is not None:
         lines.append(f"Analyse : <b>{html.escape(str(prediction))}</b>")
     elif status == "no_validated_model":
