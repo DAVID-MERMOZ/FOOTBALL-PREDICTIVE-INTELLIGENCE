@@ -44,9 +44,15 @@ class EmpiricalHalfTimeBaseline:
         valid = []
         for row in history:
             stamp = row.get("observed_at")
+            checked = row.get("result_checked_at")
             if isinstance(stamp, str):
                 stamp = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-            if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp >= observed:
+            if isinstance(checked, str):
+                checked = datetime.fromisoformat(checked.replace("Z", "+00:00"))
+            # Le résultat doit déjà avoir été vérifié avant la prédiction courante.
+            if (not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp >= observed
+                    or not isinstance(checked, datetime) or checked.tzinfo is None
+                    or checked >= observed):
                 continue
             outcome = self._outcome(row)
             if outcome:
