@@ -106,7 +106,7 @@ class PostgresHalfTimeArchive:
         with self._connect() as conn:
             rows = conn.execute(
                 """select halftime_home_score, halftime_away_score,
-                          final_home_score, final_away_score, observed_at
+                          final_home_score, final_away_score, observed_at, result_checked_at
                    from public.halftime_prediction_archive
                    where result_verified=true and status='finished'
                      and observed_at < %s and result_checked_at < %s
@@ -117,7 +117,7 @@ class PostgresHalfTimeArchive:
         return [{
             "halftime_home_score": row[0], "halftime_away_score": row[1],
             "final_home_score": row[2], "final_away_score": row[3],
-            "observed_at": row[4],
+            "observed_at": row[4], "result_checked_at": row[5],
         } for row in rows]
 
     def historical_outcomes_before(self, before: datetime, limit: int = 5000):
