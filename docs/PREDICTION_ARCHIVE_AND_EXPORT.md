@@ -43,3 +43,13 @@ associées à un score final vérifié. La table source `prediction_archive` con
   déclarer ce dataset complet pour les prédictions pré-match.
 - Le seuil d'apprentissage de 100 matchs vérifiés et l'évaluation chronologique
   restent obligatoires. L'export ne déclenche jamais l'apprentissage à lui seul.
+
+
+## Migration complémentaire — capture automatique
+Sur une base FPI déjà initialisée, exécuter dans Supabase SQL Editor, dans cet ordre:
+1. `20261201170000_universal_prediction_archive.sql` (table et vue d'export).
+2. `20261201180000_auto_archive_predictions_and_results.sql` (triggers sur
+   `predictions` et `match_results`).
+
+Ne pas réexécuter `FPI_SETUP_ALL.sql` sur une base existante. Ce fichier consolidé
+contient les migrations dans l'ordre uniquement pour une installation neuve.
