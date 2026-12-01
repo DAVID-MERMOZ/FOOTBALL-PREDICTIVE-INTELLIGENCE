@@ -84,3 +84,42 @@ Interprétation opérationnelle:
   probabiliste validée existe.
 - `duplicate`: alerte déjà traitée pour ce match/version.
 - `failed`: traitement à examiner; le verrou est libéré pour permettre une reprise.
+
+
+## Archive d'apprentissage et récupération facile
+
+Chaque rencontre traitée à la mi-temps est conservée dans deux couches
+complémentaires:
+- `halftime_prediction_archive`: suivi opérationnel et rapprochement du
+  résultat final par identifiant canonique;
+- `fpi_prediction_archive`: copie structurée et append-only du contexte,
+  de l'analyse, de la prédiction, des probabilités, de la version du modèle,
+  de l'identifiant d'évaluation et des sources/horodatages.
+
+L'écriture dans les deux tables est faite dans la même transaction PostgreSQL.
+Une clé stable `match_key + phase + model_id + model_version` évite de créer
+plusieurs lignes pour la même prédiction et la même version du modèle.
+Les résultats ne sont pas rapprochés par le seul nom des équipes: la vue
+`fpi_learning_dataset` relie l'archive des prédictions à l'archive de résultats
+avec l'identifiant canonique `match_key`. Les probabilités absentes restent
+NULL; aucune valeur n'est inventée. Les lignes sans prédiction peuvent être
+conservées avec leur statut de traitement, mais ne deviennent pas des exemples
+probabilistes d'apprentissage.
+
+Après application de la migration
+`20261201170000_fpi_prediction_learning_archive.sql`, toutes les lignes sont
+consultables dans Supabase via la vue `fpi_learning_dataset`. Il suffit de
+l'ouvrir dans Table Editor puis d'utiliser Export/Download CSV. La vue expose
+les prédictions, le contexte et, lorsqu'il est vérifié, le score final et
+l'issue réelle. Le script permet aussi une exportation locale:
+
+```bash
+python scripts/export_learning_dataset.py --format csv
+python scripts/export_learning_dataset.py --format json --output fpi_dataset.json
+```
+
+Le script lit `DATABASE_URL` depuis l'environnement et ne contient aucun
+secret. Conserver les exports bruts; filtrer pour l'entraînement uniquement
+les lignes avec `result_verified=true`, un résultat réel renseigné et des
+probabilités présentes. Ne jamais mélanger des prédictions expérimentales
+sans probabilités avec les exemples évaluables.
