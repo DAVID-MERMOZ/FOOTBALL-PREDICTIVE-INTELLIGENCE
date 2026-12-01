@@ -76,3 +76,56 @@ def test_critical_score_error_releases_claim_for_retry():
     assert first[0]["status"] == "failed"
     assert second[0]["status"] == "failed"
     assert notifier.messages == []
+
+def test_normalized_probabilities_without_model_provenance_are_rejected():
+    analysis = {
+        "prediction": "home",
+        "probabilities": {"home": 0.55, "draw": 0.25, "away": 0.20},
+    }
+    assert not HalfTimeRunner._has_prediction(analysis)
+
+
+def test_experimental_model_is_rejected_even_with_valid_probabilities():
+    analysis = {
+        "prediction": "home",
+        "probabilities": {"home": 0.55, "draw": 0.25, "away": 0.20},
+        "model": {
+            "model_id": "fpi-test",
+            "version": "0.1",
+            "evaluation_id": "eval-001",
+            "validation_status": "experimental",
+            "evaluation_sample_size": 120,
+        },
+    }
+    assert not HalfTimeRunner._has_prediction(analysis)
+
+
+def test_validated_model_requires_at_least_100_evaluation_matches():
+    analysis = {
+        "prediction": "home",
+        "probabilities": {"home": 0.55, "draw": 0.25, "away": 0.20},
+        "model": {
+            "model_id": "fpi-test",
+            "version": "1.0",
+            "evaluation_id": "eval-001",
+            "validation_status": "validated",
+            "evaluation_sample_size": 99,
+        },
+    }
+    assert not HalfTimeRunner._has_prediction(analysis)
+
+
+def test_validated_model_with_provenance_and_100_matches_is_eligible():
+    analysis = {
+        "prediction": "home",
+        "probabilities": {"home": 0.55, "draw": 0.25, "away": 0.20},
+        "model": {
+            "model_id": "fpi-test",
+            "version": "1.0",
+            "evaluation_id": "eval-001",
+            "validation_status": "validated",
+            "evaluation_sample_size": 100,
+        },
+    }
+    assert HalfTimeRunner._has_prediction(analysis)
+
