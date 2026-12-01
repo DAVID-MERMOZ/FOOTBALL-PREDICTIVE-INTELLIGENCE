@@ -87,6 +87,7 @@ class HalfTimeRunner:
         predictor: Any = None,
         delivery_store: DeliveryStore | None = None,
         archive_store: Any = None,
+        prediction_archive_store: Any = None,
         optional_timeout: float = 8.0,
         optional_resources: tuple[str, ...] | None = None,
     ):
@@ -96,6 +97,7 @@ class HalfTimeRunner:
         self.predictor = predictor
         self.delivery_store = delivery_store or InMemoryDeliveryStore()
         self.archive_store = archive_store
+        self.prediction_archive_store = prediction_archive_store
         self.optional_timeout = optional_timeout
         self.optional_resources = optional_resources if optional_resources is not None else self.OPTIONAL_RESOURCES
 
@@ -157,6 +159,11 @@ class HalfTimeRunner:
                     "data_coverage": context.data_coverage,
                     "missing_optional_fields": list(context.missing_optional_fields),
                 }
+            # Une prédiction exploitable ne part jamais vers Telegram sans être archivée.
+            # En cas d'échec DB, on libère le verrou pour permettre une nouvelle tentative.
+            if self.prediction_archive_store is None:
+                raise RuntimeError("Archive universelle des prédictions non configurée")
+            await self.prediction_archive_store.record(match, context, analysis)
             message = await self.notifier.send_half_time(match, analysis)
             message_id = str(message.get("message_id")) if message.get("message_id") is not None else None
             await self.delivery_store.complete(match_id, key, message_id)
