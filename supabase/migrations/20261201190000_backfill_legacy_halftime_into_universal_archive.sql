@@ -47,23 +47,23 @@ select
   coalesce(h.analysis_snapshot ->> 'model_version', h.analysis_snapshot ->> 'version'),
   coalesce(h.analysis_snapshot ->> 'predicted_outcome', h.analysis_snapshot ->> 'outcome'),
   case
-    when (h.analysis_snapshot #>> '{probabilities,home}') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot #>> '{probabilities,home}') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot #>> '{probabilities,home}')::numeric
-    when (h.analysis_snapshot ->> 'probability_home') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot ->> 'probability_home') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot ->> 'probability_home')::numeric
     else null
   end,
   case
-    when (h.analysis_snapshot #>> '{probabilities,draw}') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot #>> '{probabilities,draw}') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot #>> '{probabilities,draw}')::numeric
-    when (h.analysis_snapshot ->> 'probability_draw') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot ->> 'probability_draw') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot ->> 'probability_draw')::numeric
     else null
   end,
   case
-    when (h.analysis_snapshot #>> '{probabilities,away}') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot #>> '{probabilities,away}') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot #>> '{probabilities,away}')::numeric
-    when (h.analysis_snapshot ->> 'probability_away') ~ '^(0(\\.[0-9]+)?|1(\\.0+)?)$'
+    when (h.analysis_snapshot ->> 'probability_away') ~ '^(0(\.[0-9]+)?|1(\.0+)?)$'
       then (h.analysis_snapshot ->> 'probability_away')::numeric
     else null
   end,
