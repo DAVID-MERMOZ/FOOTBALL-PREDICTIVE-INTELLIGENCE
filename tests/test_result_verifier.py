@@ -6,9 +6,13 @@ class Archive:
     def __init__(self, rows=None):
         self.rows = rows or [{"match_key": "m1", "source_fixture_id": "123"}]
         self.verified = []
+        self.checked = []
 
     async def pending(self, limit):
         return self.rows[:limit]
+
+    async def mark_checked(self, key):
+        self.checked.append(key)
 
     async def verify(self, key, result):
         self.verified.append((key, result))
@@ -65,4 +69,27 @@ def test_multiple_exact_rows_are_not_verified():
         result = await HalfTimeResultVerifier(provider, archive).run_once()
         assert result["verified"] == 0
         assert archive.verified == []
+    asyncio.run(go())
+
+
+def test_pending_fixture_is_marked_checked_for_rotation():
+    async def go():
+        archive = Archive()
+        provider = Provider([{"source_id": 123, "status": "2H", "home_score": 1, "away_score": 0}])
+        result = await HalfTimeResultVerifier(provider, archive).run_once()
+        assert result["verified"] == 0
+        assert archive.checked == ["m1"]
+    asyncio.run(go())
+
+
+def test_fixture_is_marked_checked_even_when_provider_raises():
+    class FailingProvider:
+        async def fetch(self, resource, **params):
+            raise RuntimeError("temporary provider failure")
+
+    async def go():
+        archive = Archive()
+        result = await HalfTimeResultVerifier(FailingProvider(), archive).run_once()
+        assert result["errors"] == 1
+        assert archive.checked == ["m1"]
     asyncio.run(go())
