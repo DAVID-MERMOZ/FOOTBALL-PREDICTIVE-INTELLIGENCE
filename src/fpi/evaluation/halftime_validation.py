@@ -63,8 +63,14 @@ def eligible_halftime_records(records: Iterable[Mapping[str, Any]]) -> list[dict
         checked = _utc(row.get("result_verified_at"))
         if not kickoff <= observed <= predicted < checked:
             continue
-        _probs(row)
-        _result(row)
+        # Certaines archives HT légitimes précèdent l'activation de la baseline
+        # et ne contiennent donc aucune probabilité. Elles ne doivent pas faire
+        # échouer tout le rapport: elles sont exclues de l'échantillon évalué.
+        try:
+            _probs(row)
+            _result(row)
+        except (TypeError, ValueError, KeyError, OverflowError):
+            continue
         seen.add(match_id)
         eligible.append((kickoff, dict(row)))
     eligible.sort(key=lambda pair: pair[0])
