@@ -74,10 +74,22 @@ class PostgresHalfTimeArchive:
                 """select match_key,source_fixture_id
                    from public.halftime_prediction_archive
                    where result_verified=false and source_fixture_id is not null
-                   order by observed_at asc limit %s""",
+                   order by coalesce(last_result_check_at, observed_at) asc,
+                            observed_at asc limit %s""",
                 (limit,),
             ).fetchall()
         return [{"match_key": row[0], "source_fixture_id": row[1]} for row in rows]
+
+    def _mark_checked_sync(self, match_key: str):
+        """Faire tourner les matchs non terminés pour éviter qu'ils bloquent la file."""
+        with self._connect() as conn:
+            conn.execute(
+                """update public.halftime_prediction_archive
+                   set last_result_check_at=now(),
+                       result_check_attempts=result_check_attempts+1
+                   where match_key=%s and result_verified=false""",
+                (match_key,),
+            )
 
     def _verify_sync(self, match_key: str, result: dict[str, Any]):
         status = str(result.get("status") or "").upper()
@@ -170,6 +182,9 @@ class PostgresHalfTimeArchive:
 
     async def verify(self, match_key, result):
         return await asyncio.to_thread(self._verify_sync, match_key, result)
+
+    async def mark_checked(self, match_key):
+        await asyncio.to_thread(self._mark_checked_sync, match_key)
 
     async def validation_records(self):
         return await asyncio.to_thread(self._validation_records_sync)
