@@ -17,7 +17,7 @@ def match():
             "away_score": 0, "home_team": "Home", "away_team": "Away"}
 
 
-def test_optional_provider_failures_do_not_block_notification():
+def test_optional_provider_failures_do_not_send_without_prediction():
     async def fetch_live():
         return [match()]
 
@@ -33,9 +33,9 @@ def test_optional_provider_failures_do_not_block_notification():
         notifier=notifier,
     )
     results = asyncio.run(runner.poll_once())
-    assert results[0]["status"] == "sent"
+    assert results[0]["status"] == "skipped_no_prediction"
     assert results[0]["data_coverage"] == 0
-    assert len(notifier.messages) == 1
+    assert notifier.messages == []
 
 
 def test_same_match_is_not_notified_twice_with_same_store():
@@ -52,9 +52,9 @@ def test_same_match_is_not_notified_twice_with_same_store():
     )
     first = asyncio.run(runner.poll_once())
     second = asyncio.run(runner.poll_once())
-    assert first[0]["status"] == "sent"
+    assert first[0]["status"] == "skipped_no_prediction"
     assert second[0]["status"] == "duplicate"
-    assert len(notifier.messages) == 1
+    assert notifier.messages == []
 
 
 def test_critical_score_error_releases_claim_for_retry():
