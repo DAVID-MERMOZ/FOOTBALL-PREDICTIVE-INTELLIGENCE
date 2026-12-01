@@ -101,6 +101,31 @@ class PostgresHalfTimeArchive:
             )
             return cur.rowcount == 1
 
+    def _historical_outcomes_sync(self, before: datetime, limit: int = 5000):
+        """Résultats HT vérifiés avant l'instant de prédiction (anti-fuite temporelle)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """select halftime_home_score, halftime_away_score,
+                          final_home_score, final_away_score, observed_at
+                   from public.halftime_prediction_archive
+                   where result_verified=true and status='finished'
+                     and observed_at < %s
+                     and final_home_score is not null and final_away_score is not null
+                   order by observed_at desc limit %s""",
+                (before, limit),
+            ).fetchall()
+        return [{
+            "halftime_home_score": row[0], "halftime_away_score": row[1],
+            "final_home_score": row[2], "final_away_score": row[3],
+            "observed_at": row[4],
+        } for row in rows]
+
+    async def historical_outcomes(self, before: datetime, limit: int = 5000):
+        stamp = _timestamp(before)
+        if stamp is None:
+            raise ValueError("before doit être timezone-aware")
+        return await asyncio.to_thread(self._historical_outcomes_sync, stamp, limit)
+
     def _validation_records_sync(self):
         with self._connect() as conn:
             rows = conn.execute(
