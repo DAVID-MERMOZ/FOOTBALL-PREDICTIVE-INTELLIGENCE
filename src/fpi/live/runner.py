@@ -101,7 +101,7 @@ class HalfTimeRunner:
             try:
                 analysis = run_half_time_prediction(context, self.predictor)
             except Exception as prediction_error:
-                # Une panne du moteur ne doit pas supprimer l'alerte HT factuelle.
+                # Une panne du moteur ne doit jamais devenir un pronostic fictif.
                 logging.getLogger(__name__).exception(
                     "Moteur prédictif indisponible pour %s", match_id
                 )
