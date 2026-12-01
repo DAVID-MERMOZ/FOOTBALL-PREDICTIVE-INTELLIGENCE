@@ -12,6 +12,7 @@ import os
 from fpi.config import settings
 from fpi.data.notification_store import PostgresDeliveryStore
 from fpi.data.halftime_archive import PostgresHalfTimeArchive
+from fpi.data.prediction_archive import PostgresPredictionArchive
 from fpi.data.provider_quota import PostgresDailyQuotaGuard, QuotaGuardedProvider
 from fpi.ingestion.providers import ApiFootballProvider
 from fpi.live.runner import HalfTimeRunner
@@ -51,6 +52,7 @@ async def build_runner() -> HalfTimeRunner:
         return response.get("items") or None
 
     archive_store = PostgresHalfTimeArchive(settings.database_url)
+    prediction_archive_store = PostgresPredictionArchive(settings.database_url)
     # Baseline empirique en mode expérimental : elle archive des estimations
     # seulement à partir de résultats HT vérifiés antérieurs. Le garde-fou
     # du runner interdit toute notification tant que le modèle n'est pas validé.
@@ -61,6 +63,7 @@ async def build_runner() -> HalfTimeRunner:
         notifier=notifier,
         delivery_store=delivery_store,
         archive_store=archive_store,
+        prediction_archive_store=prediction_archive_store,
         predictor=predictor,
         optional_timeout=8.0,
         # API-Football gratuit: préserver le quota pour la détection live.
