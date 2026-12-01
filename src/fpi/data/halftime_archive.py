@@ -109,10 +109,10 @@ class PostgresHalfTimeArchive:
                           final_home_score, final_away_score, observed_at
                    from public.halftime_prediction_archive
                    where result_verified=true and status='finished'
-                     and observed_at < %s
+                     and observed_at < %s and result_checked_at < %s
                      and final_home_score is not null and final_away_score is not null
                    order by observed_at desc limit %s""",
-                (before, limit),
+                (before, before, limit),
             ).fetchall()
         return [{
             "halftime_home_score": row[0], "halftime_away_score": row[1],
