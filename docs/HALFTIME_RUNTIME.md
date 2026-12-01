@@ -19,8 +19,8 @@ Telegram et PostgreSQL/Supabase.
 ## Quota API et compromis de surveillance
 Le plan gratuit API-Football est limité en requêtes quotidiennes. Le service
 est donc configuré par défaut à un appel de liste live toutes les 20 minutes (au plus 72 appels/jour), plus
-une vérification de résultat toutes les 12 h (au plus 2 appels/jour, un match
-par cycle). Un compteur PostgreSQL atomique limite tous les appels de ce
+une vérification de résultats toutes les 12 h (au plus 2 cycles/jour, jusqu'à
+5 matchs par cycle, soit au plus 10 appels de résultats par jour). Un compteur PostgreSQL atomique limite tous les appels de ce
 service à 90 par jour UTC et conserve le décompte après redémarrage. Les 10
 requêtes restantes constituent une marge de sécurité; les autres processus
 utilisant la même clé API ne sont toutefois pas comptabilisés.
@@ -45,8 +45,12 @@ un bail de 5 minutes permet de reprendre un traitement abandonné après crash.
 
 ## Archivage et résultats finaux
 Les observations HT et analyses sont archivées dans
-`halftime_prediction_archive`. Le vérificateur récupère les résultats FT,
-AET ou PEN par identifiant exact du fournisseur. L'API ne donnant pas l'heure
+`halftime_prediction_archive`. Le vérificateur récupère jusqu'à 5 résultats par cycle, pour les statuts FT,
+AET ou PEN, par identifiant exact du fournisseur. Après chaque tentative,
+il enregistre l'heure du contrôle et incrémente le compteur de tentatives,
+y compris si le match n'est pas terminé ou si l'appel échoue. Le tri par
+ancienneté du dernier contrôle fait tourner la file afin qu'un match non
+terminé ne bloque pas durablement les autres. L'API ne donnant pas l'heure
 exacte du coup de sifflet final, le système conserve `result_checked_at`
 (heure de consultation) et ne renseigne pas artificiellement `finished_at`.
 L'archive HT est marquée comme créée alors que le statut était HT explicite.
