@@ -87,6 +87,7 @@ class HalfTimeRunner:
         predictor: Any = None,
         delivery_store: DeliveryStore | None = None,
         archive_store: Any = None,
+        prediction_archive_store: Any = None,
         optional_timeout: float = 8.0,
         optional_resources: tuple[str, ...] | None = None,
     ):
@@ -96,6 +97,7 @@ class HalfTimeRunner:
         self.predictor = predictor
         self.delivery_store = delivery_store or InMemoryDeliveryStore()
         self.archive_store = archive_store
+        self.prediction_archive_store = prediction_archive_store
         self.optional_timeout = optional_timeout
         self.optional_resources = optional_resources if optional_resources is not None else self.OPTIONAL_RESOURCES
 
@@ -149,8 +151,18 @@ class HalfTimeRunner:
                     await self.archive_store.record(match, context, analysis)
                 except Exception:
                     logging.getLogger(__name__).exception('Archivage HT impossible pour %s', match_id)
+            # Archiver toute estimation effectivement calculée, même expérimentale.
+            # Cela conserve les sorties à évaluer sans autoriser leur publication.
+            has_estimate = (
+                analysis.get("prediction") is not None
+                or isinstance(analysis.get("probabilities"), dict)
+            )
+            if has_estimate:
+                if self.prediction_archive_store is None:
+                    raise RuntimeError("Archive universelle des prédictions non configurée")
+                await self.prediction_archive_store.record(match, context, analysis)
             if not self._has_prediction(analysis):
-                # Keep the archived match, but never send a factual-only or fake prediction alert.
+                # Les estimations expérimentales restent archivées, mais jamais notifiées.
                 await self.delivery_store.complete(match_id, key, None)
                 return {
                     "status": "skipped_no_prediction", "match_id": match_id,

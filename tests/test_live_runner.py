@@ -10,6 +10,15 @@ MATCH = {
 }
 
 
+class FakeArchive:
+    def __init__(self):
+        self.records = []
+
+    async def record(self, match, context, analysis):
+        self.records.append((match, context, analysis))
+        return "prediction-key"
+
+
 class FakeNotifier:
     def __init__(self):
         self.messages = []
@@ -88,12 +97,53 @@ def test_valid_prediction_with_normalized_probabilities_is_notified():
         async def optional(resource, match):
             return None
 
+        archive = FakeArchive()
         runner = HalfTimeRunner(
             fetch_live_matches=live, fetch_optional_data=optional,
             notifier=notifier, predictor=Predictor(),
+            prediction_archive_store=archive,
         )
         result = await runner.poll_once()
         assert result[0]["status"] == "sent"
         assert len(notifier.messages) == 1
+        assert len(archive.records) == 1
+
+    asyncio.run(scenario())
+
+
+def test_valid_prediction_is_not_sent_when_durable_archive_fails():
+    async def scenario():
+        notifier = FakeNotifier()
+
+        class Predictor:
+            def predict(self, context):
+                return {
+                    "prediction": "home",
+                    "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
+                    "model": {
+                        "model_id": "fpi-test", "version": "1.0",
+                        "evaluation_id": "eval-001", "validation_status": "validated",
+                        "evaluation_sample_size": 100,
+                    },
+                }
+
+        class BrokenArchive:
+            async def record(self, match, context, analysis):
+                raise RuntimeError("database unavailable")
+
+        async def live():
+            return [MATCH]
+
+        async def optional(resource, match):
+            return None
+
+        runner = HalfTimeRunner(
+            fetch_live_matches=live, fetch_optional_data=optional,
+            notifier=notifier, predictor=Predictor(),
+            prediction_archive_store=BrokenArchive(),
+        )
+        result = await runner.poll_once()
+        assert result[0]["status"] == "failed"
+        assert notifier.messages == []
 
     asyncio.run(scenario())

@@ -122,6 +122,37 @@ try:
     else:
         st.info("Aucune prédiction probabiliste enregistrée.")
 
+    st.subheader("Archive universelle des prédictions — export apprentissage")
+    verified_only = st.checkbox("Exporter uniquement les prédictions avec résultat vérifié", value=True)
+    try:
+        with psycopg.connect(database_url, connect_timeout=8, row_factory=dict_row) as conn:
+            archive_table = "prediction_learning_dataset" if verified_only else "prediction_archive"
+            archive_rows = conn.execute(
+                f"select * from public.{archive_table} order by predicted_at asc limit 100000"
+            ).fetchall()
+        if archive_rows:
+            import pandas as pd
+            export_df = pd.DataFrame([dict(row) for row in archive_rows])
+            for column in export_df.columns:
+                if export_df[column].map(lambda value: isinstance(value, (dict, list))).any():
+                    export_df[column] = export_df[column].map(
+                        lambda value: __import__("json").dumps(value, ensure_ascii=False, default=str)
+                        if isinstance(value, (dict, list)) else value
+                    )
+            st.metric("Lignes exportables", len(export_df))
+            st.download_button(
+                "Télécharger le fichier CSV pour l'apprentissage",
+                data=export_df.to_csv(index=False).encode("utf-8-sig"),
+                file_name="fpi_predictions_verified.csv" if verified_only else "fpi_predictions_all.csv",
+                mime="text/csv",
+            )
+            st.dataframe(export_df.tail(20), use_container_width=True, hide_index=True)
+        else:
+            st.info("Aucune ligne dans cette vue pour le moment.")
+    except Exception as archive_error:
+        st.error(f"Archive universelle indisponible : {type(archive_error).__name__}: {archive_error}")
+        st.caption("Appliquer la migration 20261201170000_universal_prediction_archive.sql dans Supabase.")
+
     st.caption(
         "Tableau en lecture seule. Les statistiques descriptives ne constituent pas "
         "une preuve de performance prédictive. Les secrets restent côté serveur."

@@ -102,6 +102,11 @@ class PostgresHalfTimeArchive:
         # L'API confirme un résultat final, mais ne fournit pas l'heure exacte du coup de sifflet.
         # On conserve donc result_checked_at et on ne fabrique jamais finished_at.
         with self._connect() as conn:
+            identity = conn.execute(
+                """select source_fixture_id from public.halftime_prediction_archive
+                   where match_key=%s""",
+                (match_key,),
+            ).fetchone()
             cur = conn.execute(
                 """update public.halftime_prediction_archive
                    set final_home_score=%s, final_away_score=%s,
@@ -111,6 +116,18 @@ class PostgresHalfTimeArchive:
                    where match_key=%s and result_verified=false""",
                 (home, away, match_key),
             )
+            if cur.rowcount == 1 and identity and identity[0] is not None:
+                # Rapprochement uniquement par identifiant exact du même fournisseur.
+                # Toutes les versions pré-match/HT/live de cette rencontre héritent du résultat.
+                conn.execute(
+                    """update public.prediction_archive
+                       set final_home_score=%s, final_away_score=%s,
+                           result_status=%s, result_verified=true,
+                           result_source='api-football', result_checked_at=now()
+                       where provider_code='api-football' and source_fixture_id=%s
+                         and result_verified=false""",
+                    (home, away, status, str(identity[0])),
+                )
             return cur.rowcount == 1
 
     def _historical_outcomes_sync(self, before: datetime, limit: int = 5000):
