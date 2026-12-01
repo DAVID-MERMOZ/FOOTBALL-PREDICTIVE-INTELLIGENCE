@@ -58,3 +58,7 @@ select id, prediction_key, canonical_match_key, provider_code, source_fixture_id
 from public.prediction_archive
 where result_verified = true
   and final_home_score is not null and final_away_score is not null;
+
+-- La vue ne doit pas contourner la politique de confidentialité via PostgREST.
+revoke all on table public.prediction_learning_dataset from anon, authenticated;
+grant select on table public.prediction_learning_dataset to service_role;
