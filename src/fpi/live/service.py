@@ -77,7 +77,7 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     runner = await build_runner()
-    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=1)
+    verifier = HalfTimeResultVerifier(runner.result_provider, runner.archive_store, batch_limit=5)
     mode = os.getenv("FPI_RUN_MODE", "continuous").strip().lower()
     logger = logging.getLogger("fpi.live")
     if mode == "live-once":
