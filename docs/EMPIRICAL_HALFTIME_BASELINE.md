@@ -6,8 +6,9 @@ Le module `src/fpi/live/empirical_baseline.py` estime l'issue finale 1/N/2
 à partir des archives de matchs observés explicitement à la mi-temps et dont
 le résultat final a ensuite été vérifié par API-Football.
 
-- Il ne consulte que les observations dont `observed_at` est strictement
-  antérieur à l'instant de la nouvelle prédiction.
+- Il ne consulte que les observations dont `observed_at` ET `result_checked_at`
+  sont strictement antérieurs à l'instant de la nouvelle prédiction : un résultat
+  qui n'était pas encore vérifié au moment de la prédiction est exclu.
 - Il regroupe les cas par état du score à la pause : équipe devant / égalité /
   équipe menée, puis total de buts (0, 1, 2, 3+).
 - Il utilise le groupe précis s'il contient au moins 30 cas, sinon l'ensemble
