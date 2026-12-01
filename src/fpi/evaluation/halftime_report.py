@@ -28,8 +28,8 @@ def build_halftime_report(records: Iterable[Mapping[str, Any]]) -> dict[str, Any
     report.update({
         "train_size": len(train),
         "holdout_size": len(holdout),
-        "train_end": str(split["train_end"]),
-        "holdout_start": str(split["holdout_start"]),
+        "train_end": str(train[-1]["kickoff_at"]),
+        "holdout_start": str(holdout[0]["kickoff_at"]),
         "train_metrics": evaluate_halftime_probabilities(train),
         "holdout_metrics": evaluate_halftime_probabilities(holdout),
         "activation_allowed": False,
