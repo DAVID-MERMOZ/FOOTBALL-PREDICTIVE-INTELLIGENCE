@@ -67,6 +67,39 @@ class PostgresHalfTimeArchive:
                 json.dumps(snapshot, default=str),
                 json.dumps(analysis, default=str),
             ))
+            # Archive d'apprentissage séparée: la ligne est écrite dans la même
+            # transaction que l'archive HT, avec une clé stable anti-doublon.
+            model = analysis.get("model") if isinstance(analysis.get("model"), dict) else {}
+            model_id = model.get("model_id") or "unvalidated"
+            model_version = model.get("version") or "unknown"
+            prediction_key = f"{context.match_id}|half_time|{model_id}|{model_version}"
+            probabilities = analysis.get("probabilities")
+            if not isinstance(probabilities, dict):
+                probabilities = None
+            conn.execute(
+                """insert into public.fpi_prediction_archive
+                   (prediction_key,match_key,source_provider,source_fixture_id,
+                    prediction_type,observed_at,predicted_at,home_team,away_team,
+                    home_score,away_score,prediction_status,predicted_outcome,
+                    probabilities,model_id,model_version,evaluation_id,
+                    model_validation_status,model_evaluation_sample_size,
+                    context_snapshot,analysis_snapshot)
+                   values (%s,%s,'api-football',%s,'half_time',%s,%s,%s,%s,%s,%s,
+                           %s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
+                   on conflict (prediction_key) do nothing""",
+                (
+                    prediction_key, context.match_id,
+                    str(source_id) if source_id is not None else None,
+                    observed_at, observed_at, context.home_team, context.away_team,
+                    context.home_score, context.away_score,
+                    str(analysis.get("status") or "unknown"),
+                    str(analysis.get("prediction")) if analysis.get("prediction") is not None else None,
+                    json.dumps(probabilities) if probabilities is not None else None,
+                    str(model_id), str(model_version), model.get("evaluation_id"),
+                    model.get("validation_status"), model.get("evaluation_sample_size"),
+                    json.dumps(snapshot, default=str), json.dumps(analysis, default=str),
+                ),
+            )
 
     def _pending_sync(self, limit: int):
         with self._connect() as conn:
