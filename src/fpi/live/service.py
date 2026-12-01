@@ -15,6 +15,7 @@ from fpi.data.halftime_archive import PostgresHalfTimeArchive
 from fpi.data.provider_quota import PostgresDailyQuotaGuard, QuotaGuardedProvider
 from fpi.ingestion.providers import ApiFootballProvider
 from fpi.live.runner import HalfTimeRunner
+from fpi.live.empirical_baseline import EmpiricalHalfTimeBaseline
 from fpi.live.result_verifier import HalfTimeResultVerifier
 from fpi.notifications.telegram import TelegramNotifier
 
@@ -49,12 +50,18 @@ async def build_runner() -> HalfTimeRunner:
         )
         return response.get("items") or None
 
+    archive_store = PostgresHalfTimeArchive(settings.database_url)
+    # Baseline empirique en mode expérimental : elle archive des estimations
+    # seulement à partir de résultats HT vérifiés antérieurs. Le garde-fou
+    # du runner interdit toute notification tant que le modèle n'est pas validé.
+    predictor = EmpiricalHalfTimeBaseline(archive_store.historical_outcomes_before)
     runner = HalfTimeRunner(
         fetch_live_matches=fetch_live_matches,
         fetch_optional_data=fetch_optional_data,
         notifier=notifier,
         delivery_store=delivery_store,
-        archive_store=PostgresHalfTimeArchive(settings.database_url),
+        archive_store=archive_store,
+        predictor=predictor,
         optional_timeout=8.0,
         # API-Football gratuit: préserver le quota pour la détection live.
         # Les enrichissements seront activés avec un quota/provider supplémentaire.
