@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 
 OUTCOMES = ("home", "draw", "away")
 
@@ -28,7 +28,7 @@ class EmpiricalHalfTimeBaseline:
     minimum_global = 30
     prior_alpha = 1.0
 
-    def __init__(self, history_loader: Callable[[datetime], Awaitable[list[dict[str, Any]]]]):
+    def __init__(self, history_loader: Callable[[datetime], list[dict[str, Any]]]):
         self.history_loader = history_loader
 
     def _outcome(self, row: dict[str, Any]) -> str | None:
@@ -38,9 +38,9 @@ class EmpiricalHalfTimeBaseline:
             return None
         return "home" if home > away else "away" if home < away else "draw"
 
-    async def predict(self, context: Any) -> dict[str, Any]:
+    def predict(self, context: Any) -> dict[str, Any]:
         observed = datetime.fromisoformat(context.observed_at.replace("Z", "+00:00"))
-        history = await self.history_loader(observed)
+        history = self.history_loader(observed)
         valid = []
         for row in history:
             stamp = row.get("observed_at")
