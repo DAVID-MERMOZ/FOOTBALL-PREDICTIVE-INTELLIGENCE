@@ -54,6 +54,19 @@ class HalfTimeRunner:
 
         outcome = analysis.get("prediction")
         probs = analysis.get("probabilities")
+        # Une distribution normalisée ne prouve pas qu'un vrai modèle existe.
+        # Exiger la traçabilité d'un modèle évalué avant toute notification.
+        model = analysis.get("model")
+        if not isinstance(model, dict):
+            return False
+        if not all(isinstance(model.get(key), str) and model.get(key).strip()
+                   for key in ("model_id", "version", "evaluation_id")):
+            return False
+        if model.get("validation_status") != "validated":
+            return False
+        sample_size = model.get("evaluation_sample_size")
+        if isinstance(sample_size, bool) or not isinstance(sample_size, int) or sample_size < 100:
+            return False
         if outcome not in {"home", "draw", "away", "1", "N", "2"}:
             return False
         if not isinstance(probs, dict) or not {"home", "draw", "away"} <= set(probs):
