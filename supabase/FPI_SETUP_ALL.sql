@@ -762,6 +762,7 @@ grant select on table public.prediction_learning_dataset to service_role;
 
 -- ============================================================
 -- SOURCE MIGRATION: supabase/migrations/20261201180000_auto_archive_predictions_and_results.sql
+-- Apply only once to a brand-new, dedicated FPI Supabase project.
 -- ============================================================
 
 -- Capture automatiquement toutes les lignes public.predictions.
@@ -908,3 +909,54 @@ revoke all on function public.fpi_propagate_verified_result() from public, anon,
 grant execute on function public.fpi_archive_prediction_row() to service_role;
 grant execute on function public.fpi_propagate_verified_result() to service_role;
 
+
+-- Backfill idempotent: récupérer aussi les prédictions déjà présentes avant
+-- l'installation du trigger (la clé stable est l'ID de la ligne predictions).
+insert into public.prediction_archive (
+  prediction_key, canonical_match_key, provider_code, source_fixture_id,
+  prediction_type, competition_name, season_label, kickoff_at,
+  home_team, away_team, observed_at, predicted_at,
+  model_id, model_version, predicted_outcome,
+  probability_home, probability_draw, probability_away,
+  input_snapshot, prediction_snapshot
+)
+select
+  'fpi-predictions-table:' || p.id::text,
+  coalesce(ds.code, 'fpi-internal') || ':' ||
+    coalesce(m.external_id, 'internal:' || m.id::text),
+  coalesce(ds.code, 'fpi-internal'), m.external_id,
+  p.prediction_type, cp.name, m.season_label, m.kickoff_at,
+  ht.name, at.name, p.generated_at, p.generated_at,
+  p.model_name, p.model_version, p.predicted_outcome,
+  p.probability_home, p.probability_draw, p.probability_away,
+  coalesce(p.input_snapshot, '{}'::jsonb), to_jsonb(p)
+from public.predictions p
+join public.matches m on m.id = p.match_id
+join public.teams ht on ht.id = m.home_team_id
+join public.teams at on at.id = m.away_team_id
+left join public.competitions cp on cp.id = m.competition_id
+left join public.data_sources ds on ds.id = m.source_id
+on conflict (prediction_key) do nothing;
+
+-- Backfill des résultats déjà vérifiés, en gardant le même rapprochement strict.
+update public.prediction_archive pa
+   set final_home_score = r.home_score,
+       final_away_score = r.away_score,
+       result_status = 'finished',
+       result_verified = true,
+       result_source = coalesce(ds.code, 'fpi-internal'),
+       result_checked_at = coalesce(r.verified_at, r.fetched_at, now())
+from public.match_results r
+join public.matches m on m.id = r.match_id
+left join public.data_sources ds on ds.id = m.source_id
+where r.verified is true
+  and (
+    (m.external_id is not null
+      and pa.provider_code = coalesce(ds.code, 'fpi-internal')
+      and pa.source_fixture_id = m.external_id)
+    or
+    (m.external_id is null
+      and pa.canonical_match_key = coalesce(ds.code, 'fpi-internal')
+        || ':internal:' || m.id::text)
+  )
+  and pa.result_verified = false;
