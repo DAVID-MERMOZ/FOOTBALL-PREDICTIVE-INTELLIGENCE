@@ -6,7 +6,7 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 - Le dépôt GitHub et le workflow CI existent.
 - Les runs CI 98 à 105 sont terminés avec succès. Le run 103 a notamment validé la construction de l'image Docker ; les runs 104 et 105 ont validé les mises à jour de documentation.
 - Le service mi-temps, l'archivage, la vérification des résultats et la protection de quota sont implémentés dans le dépôt.
-- Les huit migrations SQL sont versionnées, mais ne sont PAS encore appliquées à une base Supabase.
+- Les migrations SQL sont versionnées. L'état de leur application doit être confirmé dans le projet Supabase FPI.
 - Aucune clé API/Telegram ni connexion de production n'a été configurée ; aucune collecte réelle ni notification n'est confirmée.
 - Le service réserve au maximum 90 appels API-Football par jour UTC en base. Avec une vérification live toutes les 20 minutes, jusqu'à 72 appels/jour sont réservés à la détection ; la vérification des résultats et d'éventuelles requêtes externes consomment aussi ce budget.
 - Les enrichissements HT (statistiques, événements, compositions, absences) sont volontairement désactivés dans le runtime actuel (`optional_resources=()`) pour protéger le quota gratuit. L'alerte initiale est donc factuelle : équipes, score et statut HT ; elle ne constitue pas une analyse statistique.
@@ -20,7 +20,7 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 
 ## Étape B — appliquer les migrations dans l'ordre
 
-**Méthode simplifiée pour une base FPI toute neuve :** ouvrir le fichier `supabase/FPI_SETUP_ALL.sql` dans GitHub, copier son contenu complet, le coller dans le SQL Editor du projet Supabase FPI, puis exécuter une seule fois. Ce fichier regroupe les huit migrations ci-dessous dans leur ordre exact. Il est réservé à une base neuve : ne pas le relancer si une migration a déjà été appliquée.
+**Méthode simplifiée pour une base FPI toute neuve :** ouvrir le fichier `supabase/FPI_SETUP_ALL.sql` dans GitHub, copier son contenu complet, le coller dans le SQL Editor du projet Supabase FPI, puis exécuter une seule fois. Ce fichier regroupe les migrations ci-dessous dans leur ordre exact. Il est réservé à une base neuve : ne pas le relancer si une migration a déjà été appliquée.
 
 **Méthode manuelle :** dans le SQL Editor du nouveau projet FPI, exécuter séparément et dans cet ordre :
 1. `supabase/migrations/001_initial_schema.sql`
@@ -30,11 +30,11 @@ Ce document concerne exclusivement le projet Supabase dédié à FPI. Ne jamais 
 5. `supabase/migrations/20261130150000_halftime_prediction_archive.sql`
 6. `supabase/migrations/20261130153000_halftime_archive_source_fixture.sql`
 7. `supabase/migrations/20261130160000_halftime_archive_validation_timestamps.sql`
-8. `supabase/migrations/20261130170000_provider_daily_request_usage.sql`
+8. `supabase/migrations/20261130170000_provider_daily_request_usage.sql`\n9. `supabase/migrations/20261201100000_learning_gate_count_halftime_archive.sql`
 
 Si une migration échoue, arrêter immédiatement. Ne pas poursuivre avec les suivantes et ne pas supprimer les protections RLS pour contourner l'erreur. Corriger d'abord la migration puis recommencer selon l'état réel de la base.
 
-Le service vérifie au démarrage la présence des trois tables runtime `notification_deliveries`, `halftime_prediction_archive` et `provider_daily_request_usage`. Ce contrôle ne remplace pas les vérifications complètes ci-dessous.
+La migration 9 met à jour le verrou d'apprentissage : il reconnaît les résultats vérifiés de `halftime_prediction_archive` sans additionner aveuglément cette table à `match_results` (pour éviter de compter deux fois un match). Pour une base FPI déjà initialisée avec les huit premières migrations, exécuter uniquement la migration 9 dans le SQL Editor. Ne pas relancer le fichier consolidé sur une base existante.\n\nLe service vérifie au démarrage la présence des trois tables runtime `notification_deliveries`, `halftime_prediction_archive` et `provider_daily_request_usage`. Ce contrôle ne remplace pas les vérifications complètes ci-dessous.
 
 ## Étape C — contrôles SQL après migration
 Exécuter ces requêtes en lecture seule dans le SQL Editor :
