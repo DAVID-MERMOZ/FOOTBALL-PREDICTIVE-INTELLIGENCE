@@ -120,6 +120,12 @@ class PostgresHalfTimeArchive:
             "observed_at": row[4],
         } for row in rows]
 
+    def historical_outcomes_before(self, before: datetime, limit: int = 5000):
+        stamp = _timestamp(before)
+        if stamp is None:
+            raise ValueError("before doit être timezone-aware")
+        return self._historical_outcomes_sync(stamp, limit)
+
     async def historical_outcomes(self, before: datetime, limit: int = 5000):
         stamp = _timestamp(before)
         if stamp is None:
