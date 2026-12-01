@@ -1,5 +1,5 @@
 -- FPI — consolidated initial database setup
--- Generated from the eight ordered migrations in supabase/migrations/.
+-- Generated from the ordered migrations in supabase/migrations/.
 -- Run ONLY ONCE in a new, dedicated FPI Supabase project.
 -- Do not run on BPI or on a database where any of these migrations were applied.
 -- If any statement fails, stop and inspect the database before retrying.
