@@ -47,6 +47,24 @@ class HalfTimeRunner:
 
     OPTIONAL_RESOURCES = ("statistics", "events", "lineups", "absences")
 
+    @staticmethod
+    def _has_prediction(analysis: dict[str, Any]) -> bool:
+        """Require an explicit outcome and a complete normalized probability set."""
+        import math
+
+        outcome = analysis.get("prediction")
+        probs = analysis.get("probabilities")
+        if outcome not in {"home", "draw", "away", "1", "N", "2"}:
+            return False
+        if not isinstance(probs, dict) or not {"home", "draw", "away"} <= set(probs):
+            return False
+        values = [probs.get("home"), probs.get("draw"), probs.get("away")]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in values):
+            return False
+        if any(not math.isfinite(v) or v < 0 or v > 1 for v in values):
+            return False
+        return abs(sum(values) - 1.0) <= 0.02
+
     def __init__(
         self,
         *,
@@ -118,6 +136,14 @@ class HalfTimeRunner:
                     await self.archive_store.record(match, context, analysis)
                 except Exception:
                     logging.getLogger(__name__).exception('Archivage HT impossible pour %s', match_id)
+            if not self._has_prediction(analysis):
+                # Keep the archived match, but never send a factual-only or fake prediction alert.
+                await self.delivery_store.complete(match_id, key, None)
+                return {
+                    "status": "skipped_no_prediction", "match_id": match_id,
+                    "data_coverage": context.data_coverage,
+                    "missing_optional_fields": list(context.missing_optional_fields),
+                }
             message = await self.notifier.send_half_time(match, analysis)
             message_id = str(message.get("message_id")) if message.get("message_id") is not None else None
             await self.delivery_store.complete(match_id, key, message_id)
