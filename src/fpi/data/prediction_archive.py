@@ -42,10 +42,20 @@ class PostgresPredictionArchive:
         model = analysis.get("model") if isinstance(analysis.get("model"), dict) else {}
         probabilities = analysis.get("probabilities")
         probabilities = probabilities if isinstance(probabilities, dict) else {}
+        # Une relance identique ne crée pas de doublon; une nouvelle entrée ou
+        # une nouvelle sortie du modèle produit une nouvelle empreinte.
+        snapshot_fingerprint = hashlib.sha256(
+            (_json({"match": match, "context": {
+                "home_score": context.home_score, "away_score": context.away_score,
+                "optional_data": context.optional_data,
+            }}) + _json(analysis)).encode("utf-8")
+        ).hexdigest()
+        explicit_id = analysis.get("prediction_id")
         key_material = "|".join((
             self.provider_code, str(fixture_id or canonical_id), prediction_type,
-            predicted_at.isoformat(), str(model.get("model_id") or "unmodelled"),
+            str(model.get("model_id") or "unmodelled"),
             str(model.get("version") or "unknown"),
+            str(explicit_id or snapshot_fingerprint),
         ))
         prediction_key = hashlib.sha256(key_material.encode("utf-8")).hexdigest()
         input_snapshot = {
