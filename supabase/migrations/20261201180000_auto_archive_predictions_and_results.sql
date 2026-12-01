@@ -169,6 +169,7 @@ join public.teams ht on ht.id = m.home_team_id
 join public.teams at on at.id = m.away_team_id
 left join public.competitions cp on cp.id = m.competition_id
 left join public.data_sources ds on ds.id = m.source_id
+where true
 on conflict (prediction_key) do nothing;
 
 -- Backfill des résultats déjà vérifiés, en gardant le même rapprochement strict.
