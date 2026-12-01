@@ -19,7 +19,7 @@ class FakeNotifier:
         return {"message_id": 123}
 
 
-def test_prediction_error_does_not_block_fact_based_notification():
+def test_prediction_error_suppresses_sports_notification():
     async def scenario():
         notifier = FakeNotifier()
 
@@ -39,16 +39,13 @@ def test_prediction_error_does_not_block_fact_based_notification():
         )
         result = await runner.poll_once()
 
-        assert result[0]["status"] == "sent"
-        assert len(notifier.messages) == 1
-        analysis = notifier.messages[0][1]
-        assert analysis["status"] == "prediction_error"
-        assert analysis["prediction"] is None
+        assert result[0]["status"] == "skipped_no_prediction"
+        assert notifier.messages == []
 
     asyncio.run(scenario())
 
 
-def test_optional_provider_failure_does_not_block_notification():
+def test_optional_provider_failure_does_not_create_fake_prediction():
     async def scenario():
         notifier = FakeNotifier()
 
@@ -63,6 +60,34 @@ def test_optional_provider_failure_does_not_block_notification():
         )
         result = await runner.poll_once()
 
+        assert result[0]["status"] == "skipped_no_prediction"
+        assert notifier.messages == []
+
+    asyncio.run(scenario())
+
+
+def test_valid_prediction_with_normalized_probabilities_is_notified():
+    async def scenario():
+        notifier = FakeNotifier()
+
+        class Predictor:
+            def predict(self, context):
+                return {
+                    "status": "experimental", "prediction": "home",
+                    "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
+                }
+
+        async def live():
+            return [MATCH]
+
+        async def optional(resource, match):
+            return None
+
+        runner = HalfTimeRunner(
+            fetch_live_matches=live, fetch_optional_data=optional,
+            notifier=notifier, predictor=Predictor(),
+        )
+        result = await runner.poll_once()
         assert result[0]["status"] == "sent"
         assert len(notifier.messages) == 1
 
