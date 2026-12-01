@@ -57,8 +57,12 @@ class TelegramNotifier:
                 "parse_mode": "HTML",
                 "disable_web_page_preview": True,
             })
-            response.raise_for_status()
-            payload = response.json()
-        if not payload.get("ok"):
-            raise RuntimeError("Telegram a refusé la notification")
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = {}
+            if response.is_error or not payload.get("ok"):
+                # Ne jamais inclure l'URL de requête : elle contient le token du bot.
+                description = payload.get("description") or f"HTTP {response.status_code}"
+                raise RuntimeError(f"Telegram a refusé la notification : {description}")
         return payload.get("result") or {}
