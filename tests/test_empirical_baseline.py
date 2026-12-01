@@ -30,7 +30,7 @@ def test_baseline_uses_only_prior_verified_history_and_marks_experimental():
     rows.append({
         "halftime_home_score": 1, "halftime_away_score": 0,
         "final_home_score": 0, "final_away_score": 5,
-        "observed_at": datetime(2026, 12, 2, tzinfo=timezone.utc),\n        "result_checked_at": datetime(2026, 12, 2, hours=1, tzinfo=timezone.utc),
+        "observed_at": datetime(2026, 12, 2, tzinfo=timezone.utc),\n        "result_checked_at": datetime(2026, 12, 2, hour=1, tzinfo=timezone.utc),
     })
     model = EmpiricalHalfTimeBaseline(lambda before: rows)
     result = model.predict(context())
