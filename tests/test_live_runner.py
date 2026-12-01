@@ -73,8 +73,13 @@ def test_valid_prediction_with_normalized_probabilities_is_notified():
         class Predictor:
             def predict(self, context):
                 return {
-                    "status": "experimental", "prediction": "home",
+                    "status": "validated", "prediction": "home",
                     "probabilities": {"home": 0.5, "draw": 0.3, "away": 0.2},
+                    "model": {
+                        "model_id": "fpi-test", "version": "1.0",
+                        "evaluation_id": "eval-001", "validation_status": "validated",
+                        "evaluation_sample_size": 100,
+                    },
                 }
 
         async def live():
