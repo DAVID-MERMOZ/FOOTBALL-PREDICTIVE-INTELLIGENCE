@@ -46,3 +46,11 @@ def test_ht_metrics():
     assert result["sample_size"] == 20
     assert 0 <= result["brier_score"] <= 1
     assert result["log_loss"] > 0
+
+
+def test_incomplete_legacy_archive_is_skipped_not_fatal():
+    data = rows(3)
+    data[0]["probabilities"] = None
+    data[1]["probabilities"] = {"home": 0.7, "draw": 0.2}  # away missing
+    eligible = eligible_halftime_records(data)
+    assert [row["match_id"] for row in eligible] == ["ht-2"]
