@@ -151,19 +151,24 @@ class HalfTimeRunner:
                     await self.archive_store.record(match, context, analysis)
                 except Exception:
                     logging.getLogger(__name__).exception('Archivage HT impossible pour %s', match_id)
+            # Archiver toute estimation effectivement calculée, même expérimentale.
+            # Cela conserve les sorties à évaluer sans autoriser leur publication.
+            has_estimate = (
+                analysis.get("prediction") is not None
+                or isinstance(analysis.get("probabilities"), dict)
+            )
+            if has_estimate:
+                if self.prediction_archive_store is None:
+                    raise RuntimeError("Archive universelle des prédictions non configurée")
+                await self.prediction_archive_store.record(match, context, analysis)
             if not self._has_prediction(analysis):
-                # Keep the archived match, but never send a factual-only or fake prediction alert.
+                # Les estimations expérimentales restent archivées, mais jamais notifiées.
                 await self.delivery_store.complete(match_id, key, None)
                 return {
                     "status": "skipped_no_prediction", "match_id": match_id,
                     "data_coverage": context.data_coverage,
                     "missing_optional_fields": list(context.missing_optional_fields),
                 }
-            # Une prédiction exploitable ne part jamais vers Telegram sans être archivée.
-            # En cas d'échec DB, on libère le verrou pour permettre une nouvelle tentative.
-            if self.prediction_archive_store is None:
-                raise RuntimeError("Archive universelle des prédictions non configurée")
-            await self.prediction_archive_store.record(match, context, analysis)
             message = await self.notifier.send_half_time(match, analysis)
             message_id = str(message.get("message_id")) if message.get("message_id") is not None else None
             await self.delivery_store.complete(match_id, key, message_id)
